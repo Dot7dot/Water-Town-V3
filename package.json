@@ -1,0 +1,12 @@
+{
+  "name": "water-town-v3",
+  "version": "3.0.0",
+  "private": true,
+  "description": "喝水小鎮 Water Town — a Three.js lakeside hydration garden (mobile PWA)",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 3000",
+    "test": "node tests/game.test.mjs && node --test tests/garden.test.mjs"
+  },
+  "license": "MIT"
+}
