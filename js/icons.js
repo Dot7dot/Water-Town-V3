@@ -71,5 +71,25 @@ export const ICON = {
 };
 
 export function coinSVG(size = 20) {
-  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#3fb6ff" stroke="#1e8fd6" stroke-width="1.5"/><path d="M12 5.5C10.3 8.3 8 10.2 8 13a4 4 0 0 0 8 0c0-2.8-2.3-4.7-4-7.5z" fill="#fff"/></svg>`;
+  return `<svg viewBox="0 0 28 28" width="${size}" height="${size}" aria-hidden="true">
+    <circle cx="14" cy="15" r="12.3" fill="#c1812c"/><circle cx="14" cy="13" r="12" fill="#ffdf87" stroke="#da9f45"/>
+    <circle cx="14" cy="13" r="9.3" fill="#eaaa43" stroke="#ffefae" />
+    <path d="M14 5.5c-1 2.7-5 6.2-5 9.5a5 5 0 0010 0c0-3.3-4-6.8-5-9.5Z" fill="#fff1b9"/>
+    <path d="M11 15q.2 1.6 1.8 2.2" stroke="#ce8838" fill="none" stroke-linecap="round"/>
+  </svg>`;
 }
+
+export const ART = {
+  diary: ic('<path d="M5 19V6a3 3 0 013-3h11v15H8a2 2 0 000 4h11v-4M8 3v15"/><path d="M12 3v8l2-1.7 2 1.7V3" fill="#c28b44" stroke="#c28b44"/>'),
+  dex: ic('<path d="M12 11v10c-3-2.3-6.3-2.2-10-2.5V6q2.6 0 5 .8M17 6.8q2.4-.8 5-.8v12.5c-3.7.3-7 .2-10 2.5"/><path d="M12 12Q6.5 4 17 2q1 8-5 10Z" fill="#8ba566"/><path d="M12 12q0-3 2.2-5.4M5 12l4 1M5 15l4 1M19 12l-4 1M19 15l-4 1"/>'),
+  shop: ic('<path d="M4 12v9h16v-9M9 21v-6h6v6M5 3h14l3 6a2.5 2.5 0 01-5 0 2.5 2.5 0 01-5 0 2.5 2.5 0 01-5 0 2.5 2.5 0 01-5 0z"/><path d="M7 9l1.5-6M12 9V3m5 6-1.5-6M2 9h20"/><path d="M13 16v4" stroke="#c28b44"/>'),
+  bag: ic('<path d="M9 5V4a3 2 0 016 0v1M5 14l-2 2v4h2m14-6 2 2v4h-2"/><rect x="5" y="5" width="14" height="17" rx="4"/><path d="M5 11h14M8 19v-4h8v4H8Z"/><rect x="10" y="9" width="4" height="4" rx="1" fill="#e3ac57" stroke="#ac7839"/>'),
+  sound: ic('<path d="M3 9h4l5-5v16l-5-5H3zM16 9a5 5 0 010 6M19 5.5a9 9 0 010 13"/>'),
+  mute: ic('<path d="M3 9h4l5-5v16l-5-5H3zM16.5 9.5l5 5m-5 0 5-5"/>'),
+  reset: ic('<path d="M20 10a8 8 0 10-.7 5.6M20 4.5V10h-5.5"/><path d="m9 12 3-3 3 3v3H9Z"/>'),
+  plan: ic('<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15m6-12v15"/>'),
+  expand: ic('<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>'),
+  contract: ic('<path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/>'),
+  water: ic('<path d="M12 2C9.3 6 5.4 10 5.4 14.5a6.6 6.6 0 1013.2 0C18.6 10 14.7 6 12 2Z"/><path d="M8.7 14.5q.1 2.6 2.6 3"/>'),
+  growth: ic('<path d="M12 21v-8M12 17C12 9 6 9 2 9c0 5 2 8 10 8ZM12 13c0-8 5-9 10-9 0 6-3 9-10 9Z"/>'),
+};

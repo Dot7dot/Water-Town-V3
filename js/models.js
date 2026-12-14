@@ -1,6 +1,7 @@
 // Procedural "cute clay" 3D models for plants and buildings.
 import * as THREE from '../vendor/three.module.min.js';
 import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
+import { cottage } from './garden/architecture.js';
 import { PLANT_MAP } from './data.js';
 
 /* ----------------------------------------------------------- helpers */
@@ -482,15 +483,7 @@ function hipRoof(g, color, half, y, h) {
 }
 
 const BB = {
-  cottage(g) {
-    const s = BUILD_SPEC.cottage;
-    rbox(g, '#fff1d6', s.half * 2, s.wallH, s.half * 2, 0, 0, 0, 0.05);
-    hipRoof(g, '#ff8a7a', s.half, s.wallH - 0.02, 0.42);
-    rbox(g, '#c9a27e', 0.09, 0.2, 0.09, 0.15, s.wallH + 0.12, -0.08, 0.02);
-    door(g, 0, s.half + 0.005, 0);
-    windowAt(g, s.half + 0.005, 0.42, 0, Math.PI / 2);
-    windowAt(g, -s.half - 0.005, 0.42, 0, -Math.PI / 2);
-  },
+  cottage(g) { g.add(cottage()); },
   house2(g) {
     const s = BUILD_SPEC.house2;
     rbox(g, '#e6f2ff', s.half * 2, s.wallH, s.half * 2, 0, 0, 0, 0.08);

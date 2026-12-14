@@ -1,24 +1,35 @@
 // App controller: wires game rules, 3D city and UI together.
 import {
-  GRID, TIERS, TIER_ORDER, PLANTS, PLANT_MAP, BUILDINGS, BUILDING_MAP, BOTTLE_PRESETS, BOTTLE_ICONS, BOTTLE_COLORS,
-  HABITAT_TEXT, habitatText, REALMS, REALM_MAP, REALM_ORDER, REALM_TIPS, SEED_PRICE, SPROUT_EVERY_ML, DRINK_FACTOR, ML_PER_COIN, PERFECT_MIN, PERFECT_MAX,
+  GRID, TIERS, PLANTS, PLANT_MAP, BUILDINGS, BUILDING_MAP, BOTTLE_PRESETS, BOTTLE_ICONS, BOTTLE_COLORS,
+  habitatText, REALMS, REALM_MAP, REALM_ORDER, REALM_TIPS, SEED_PRICE, SPROUT_EVERY_ML, DRINK_FACTOR, ML_PER_COIN,
 } from './data.js';
 import * as G from './game.js';
 import { t, L, setLang, getLang, fmtCoins, fmtTime, fmtDay } from './i18n.js';
 import { CityScene, thumbnail } from './scene.js';
-import { bottleSVG, ICON, coinSVG } from './icons.js';
-import { $, $$, esc, openSheet, openModal, closeAll, confirmBox, toast, floatText, confetti, haptic } from './ui.js';
+import { chime } from './sound.js';
+import { bottleSVG, ICON, ART, coinSVG } from './icons.js';
+import { $, $$, topLayer, esc, openSheet, openModal, closeAll, confirmBox, toast, floatText, confetti, haptic } from './ui.js';
 import { showLoader, hideLoader } from './loader.js';
 
 /* ================================================================ store */
-const KEY = 'watertown.v1';
+const KEY = 'watertown.v3';
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
 let offset = 0;
-try { offset = DEBUG ? Number(localStorage.getItem('watertown.offset') || 0) : 0; } catch { offset = 0; }
+try { offset = DEBUG ? Number(localStorage.getItem('watertown.v3.offset') || 0) : 0; } catch { offset = 0; }
 const now = () => Date.now() + offset;
 
 let state;
+function freshTown() {
+  const town = G.createInitialState(now(), getLang());
+  for (const [name, capacity, icon, color] of [
+    [{ zh: '茶杯', en: 'Cup' }, 250, 'cup', '#519e9a'],
+    [{ zh: '小水壺', en: 'Bottle' }, 500, 'flask', '#7cc8ff'],
+    [{ zh: '運動水壺', en: 'Sport' }, 700, 'sport', '#c39a59'],
+  ]) G.addBottle(town, { name: L(name), capacity, icon, color });
+  return town;
+}
+
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
@@ -55,15 +66,10 @@ const buildingName = (id) => L(BUILDING_MAP[id].name);
 /* ================================================================ start */
 export async function startApp() {
   state = load();
-  if (!state) state = G.createInitialState(now(), getLang());
+  if (!state) state = freshTown();
   setLang(state.lang);
   const res = G.processDays(state, now());
   save();
-
-  // warm up the encyclopedia/shop thumbnails while the loader is visible
-  for (const p of PLANTS) thumbnail('plant', p.id);
-  for (const b of BUILDINGS) thumbnail('building', b.id);
-  thumbnail('seed', 'seed');
 
   $('#app').hidden = false;
   scene = new CityScene($('#cityCanvas'), { onTap });
@@ -73,8 +79,7 @@ export async function startApp() {
 
   window.addEventListener('wt:ready', () => {
     if (res.deaths.length) toast(t('plantsDied', { n: res.deaths.length }), { icon: '🥀', warn: true, ms: 4000 });
-    if (!state.welcomed) showWelcome();
-    else if (!maybeMorningReview()) maybeRealmIntro();
+    if (!maybeMorningReview()) maybeRealmIntro();
   }, { once: true });
 
   setInterval(checkDay, 30000);
@@ -83,7 +88,7 @@ export async function startApp() {
 
 function checkDay() {
   renderThirstIcon();
-  if (today() === state.lastProcessed) { scene.sync(R(), now()); renderThirst(); return; }
+  if (today() === state.lastProcessed) { renderThirst(); return; }
   const r = G.processDays(state, now());
   save();
   renderAll();
@@ -94,39 +99,96 @@ function checkDay() {
 /* ================================================================ static UI */
 function renderStatic() {
   $$('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
-  document.title = `${t('appName')} · Water Town`;
-  $('#langBtn').textContent = getLang() === 'zh' ? 'EN' : '中';
-  $('#settingsBtn').innerHTML = ICON.gear;
-  $('#settingsBtn').setAttribute('aria-label', t('settings'));
-  $('#coinIcon').innerHTML = coinSVG(24);
-  const tabs = { city: ICON.city, diary: ICON.book, shop: ICON.shop };
-  $$('.tab').forEach((b) => {
-    const k = b.dataset.tab;
-    const dot = b.querySelector('.tab-dot');
-    b.innerHTML = `${tabs[k]}<span>${t('tab' + k[0].toUpperCase() + k.slice(1))}</span>`;
+  document.title = `${t('appName')} · V3`;
+  $('#coinIcon').innerHTML = coinSVG(26);
+  $('#coinPill').title = t('coins');
+  $('#backBtn').innerHTML = ICON.chevL + t('town');
+  const buttons = {
+    homeBtn: [null, 'home'], settingsBtn: [ICON.gear, 'settings'],
+    soundBtn: [state.sound ? ART.sound : ART.mute, state.sound ? 'mute' : 'unmute'],
+    cameraBtn: [ICON.camera, 'camera'], planBtn: [ART.plan, 'plan'],
+    resetBtn: [ART.reset, 'resetView'], focusBtn: [ART.expand, 'scenic'],
+  };
+  for (const [id, [icon, key]] of Object.entries(buttons)) {
+    const button = $('#' + id);
+    if (icon) button.innerHTML = icon;
+    button.title = t(key);
+    button.setAttribute('aria-label', t(key));
+  }
+  $$('.dock-item').forEach(b => {
+    const k = b.dataset.tab || 'bag';
+    const dot = b.querySelector('.tab-dot, .fab-badge');
+    b.innerHTML = `<span class="medallion">${ART[k]}</span><span>${t({diary:'tabDiary', dex:'dexTab', shop:'tabShop', bag:'backpack'}[k])}</span>`;
     if (dot) b.appendChild(dot);
   });
-  $('#cameraBtn').innerHTML = ICON.camera; $('#cameraBtn').setAttribute('aria-label', t('camera'));
-  $('#rotLBtn').innerHTML = ICON.rotL; $('#rotLBtn').setAttribute('aria-label', t('rotate'));
-  $('#rotRBtn').innerHTML = ICON.rotR; $('#rotRBtn').setAttribute('aria-label', t('rotate'));
-  const badge = $('#bagBadge');
-  $('#bagBtn').innerHTML = ICON.bag; $('#bagBtn').appendChild(badge); $('#bagBtn').setAttribute('aria-label', t('backpack'));
-  $('#drinkBtn').innerHTML = `${ICON.drop}<span>${t('drink')}</span>`;
+  $('#drinkBtn').innerHTML = `${ART.water}<span>${t('logWater')}</span>`;
+  updateViewButtons();
+}
+
+function updateViewButtons() {
+  $('#app').classList.toggle('mapping', !!scene.plan);
+  $('#planBtn').setAttribute('aria-pressed', String(!!scene.plan));
+  const focused = $('#app').classList.contains('scenic');
+  $('#focusBtn').innerHTML = focused ? ART.contract : ART.expand;
+  $('#focusBtn').title = t(focused ? 'leaveScenic' : 'scenic');
+  $('#focusBtn').setAttribute('aria-label', $('#focusBtn').title);
+}
+
+function toggleFocus() {
+  if (mode === 'place') exitPlace();
+  deselect();
+  $('#app').classList.toggle('scenic');
+  updateViewButtons();
+}
+
+function home() {
+  if (mode === 'place') exitPlace();
+  deselect();
+  if (activeTab !== 'city') switchTab('city');
+  scene.home();
+  updateViewButtons();
 }
 
 function bindStatic() {
-  $('#tabbar').addEventListener('click', (e) => {
-    const b = e.target.closest('.tab'); if (b) switchTab(b.dataset.tab);
+  $('#tabbar').addEventListener('click', e => {
+    const tab = e.target.closest('[data-tab]')?.dataset.tab;
+    if (!tab) return;
+    diaryPane = tab === 'dex' ? 'dex' : 'diary';
+    if (tab === 'dex') dexRealm = realmId();
+    switchTab(tab === 'dex' ? 'diary' : tab);
   });
-  $('#langBtn').addEventListener('click', () => changeLang(getLang() === 'zh' ? 'en' : 'zh'));
+  $('#backBtn').addEventListener('click', () => switchTab('city'));
+  $('#coinPill').addEventListener('click', () => switchTab('shop'));
+  $('#homeBtn').addEventListener('click', home);
+  $('#resetBtn').addEventListener('click', home);
+  $('#planBtn').addEventListener('click', () => {
+    if (mode === 'place') { exitPlace(); return; }
+    deselect();
+    if (scene.plan) scene.home();
+    else scene.mapView();
+    updateViewButtons();
+  });
+  $('#soundBtn').addEventListener('click', () => {
+    state.sound = !state.sound;
+    if (state.sound) chime([523, 659, 784]);
+    renderStatic();
+    save();
+  });
+  $('#focusBtn').addEventListener('click', toggleFocus);
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (topLayer()) topLayer().close();
+    else if ($('#app').classList.contains('scenic')) toggleFocus();
+    else if (activeTab !== 'city') switchTab('city');
+    else if (selected) deselect();
+    else home();
+  });
   $('#settingsBtn').addEventListener('click', openSettings);
   $('#drinkBtn').addEventListener('click', () => { haptic(); openDrink(); });
   $('#cameraBtn').addEventListener('click', takePhoto);
-  $('#rotLBtn').addEventListener('click', () => scene.rotateView(-1));
-  $('#rotRBtn').addEventListener('click', () => scene.rotateView(1));
   $('#bagBtn').addEventListener('click', openBackpack);
   $('#drinkNudge').addEventListener('click', () => { haptic(); openDrink(); });
-  $('#hudCard').addEventListener('click', (e) => { const b = e.target.closest('[data-realm]'); if (b) onRealmArrow(b.dataset.realm); });
+  $('#hudCard').addEventListener('click', openProgress);
   $('#view-shop').addEventListener('click', onShopClick);
   $('#view-diary').addEventListener('click', onDiaryClick);
   $('#infoCard').addEventListener('click', onInfoClick);
@@ -136,9 +198,10 @@ function bindStatic() {
 function switchTab(tab) {
   if (mode === 'place' && tab !== 'city') exitPlace();
   activeTab = tab;
-  $$('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  $('#app').classList.toggle('reading', tab !== 'city');
+  $('#view-' + tab).scrollTop = 0;
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${tab}`));
-  if (tab === 'diary') { renderDiary(); markReviewSeen(); }
+  if (tab === 'diary') { renderDiary(); if (diaryPane === 'diary') markReviewSeen(); }
   if (tab === 'shop') renderShop();
   if (tab === 'city') { scene.resize(); }
   else deselect();
@@ -161,6 +224,7 @@ function renderAll() {
   renderBagBadge();
   renderThirstIcon();
   scene.sync(R(), now());
+  updateViewButtons();
   $('#diaryDot').hidden = !hasUnseenReview();
   if (activeTab === 'diary') renderDiary();
   if (activeTab === 'shop') renderShop();
@@ -174,27 +238,38 @@ function renderCoins(pop = false) {
 function renderHUD() {
   const st = G.dayStats(state, today());
   const ratio = st.eff / state.goal;
+  const percent = Math.round(ratio * 100);
+  const amt = n => Math.round(n).toLocaleString('en-US');
+  $('#hudCard').innerHTML = `
+    <button type="button" class="meter" aria-label="${t('progressTitle')}">
+      <span class="meter-title">${ART.water} ${t('waterToday')}<b>${percent}%</b></span>
+      <span class="meter-amount">${amt(st.eff)} <small>/ ${amt(state.goal)} ml</small></span>
+      <span class="meter-track"><i style="width:${Math.min(100, percent)}%"></i></span>
+      <span class="meter-realm">${ART.growth}${realmId() === 'town' ? t('gardenTitle') : L(REALM_MAP[realmId()].short)}<span>${t('dayNumber', {n: G.dayDiff(state.startDay, today()) + 1})}</span>${ICON.chevR}</span>
+    </button>`;
+}
+
+function openProgress() {
   const tier = G.hydrationTier(state, now());
-  const scale = 1.6;
-  const fill = Math.min(1, ratio / scale) * 100;
   const sprout = Math.min(1, R().sproutProgress / SPROUT_EVERY_ML) * 100;
   const rid = realmId();
   const hint = rid === 'town' ? t('tierHint_' + tier) : L(REALM_TIPS[rid][tier]);
-  $('#hudCard').innerHTML = `
-    ${realmArrowsHTML()}
-    <div>
-      <div class="hud-today">${t('today')} · ${t('goal')} ${state.goal} ml</div>
-      <div class="hud-amount">${Math.round(st.eff)} <small>/ ${state.goal} ml</small></div>
-    </div>
-    <div class="tier-chip ${tier}" title="${esc(t('hydration'))}">${TIERS[tier].emoji} ${esc(L(TIERS[tier].name))}</div>
-    <div class="liquid" aria-label="${Math.round(ratio * 100)}%">
-      <div class="liquid-perfect" style="left:${(PERFECT_MIN / scale) * 100}%;width:${((PERFECT_MAX - PERFECT_MIN) / scale) * 100}%"></div>
-      <div class="liquid-fill" style="width:${fill}%"></div>
-      <div class="liquid-label">${Math.round(ratio * 100)}%</div>
-    </div>
-    <div class="hud-sub"><span>${esc(hint)}</span>
-      <span style="display:flex;gap:6px;align-items:center;white-space:nowrap">🌱 <span class="mini-bar"><i style="width:${sprout}%"></i></span></span></div>
-    ${landHUD()}`;
+  const m = openSheet(`
+    <div class="sheet-head"><h2>${t('progressTitle')}</h2><button data-close class="icon-btn" aria-label="${t('close')}">${ICON.close}</button></div>
+    <div class="stack">
+      <div class="realm-picker">${realmArrowsHTML()}<strong>${L(REALM_MAP[rid].name)}</strong></div>
+      <div class="row"><span class="tier-chip ${tier}">${esc(L(TIERS[tier].name))}</span>${esc(hint)}</div>
+      <div class="hud-sub">${t('nextSprout')} · ${Math.floor(R().sproutProgress)} / ${SPROUT_EVERY_ML} ml
+        <span class="mini-bar"><i style="width:${sprout}%"></i></span></div>
+      ${landHUD()}
+      <p class="note">${t('viewTip')}</p>
+      <button class="btn block" data-help>${t('rules')}</button>
+    </div>`);
+  m.el.addEventListener('click', e => {
+    const b = e.target.closest('[data-realm]');
+    if (b) { m.close(); onRealmArrow(b.dataset.realm); }
+    if (e.target.closest('[data-help]')) { m.close(); showWelcome(); }
+  });
 }
 
 function landHUD() {
@@ -288,12 +363,12 @@ function renderThirstIcon() {
   const nudge = $('#drinkNudge');
   nudge.hidden = !on;
   if (on) nudge.innerHTML = `<img src="icons/icon-thirsty.svg" alt="" />${esc(t('nudge', { t: fmtDuration(info.since) }))}`;
-  document.title = on ? `${t('titleThirsty')} · ${t('appName')}` : `${t('appName')} · Water Town`;
+  document.title = on ? `${t('titleThirsty')} · ${t('appName')}` : `${t('appName')} · V3`;
   if (iconWasThirsty === on) return;
   iconWasThirsty = on;
   const fav = $('#favicon');
   if (fav) fav.href = on ? 'icons/icon-thirsty.svg' : 'icons/icon.svg';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', on ? '#ffd84d' : '#7cc8ff');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', on ? '#ffd84d' : '#cfe4de');
   // a badge on the installed app icon, where the system supports it
   try {
     if (on && navigator.setAppBadge) navigator.setAppBadge().catch(() => {});
@@ -330,7 +405,8 @@ function openDrink() {
   let bid = state.bottles.some((b) => b.id === state.lastBottleId) ? state.lastBottleId : state.bottles[0].id;
   const sheet = openSheet(`
     <div class="sheet-head"><h2>${t('chooseBottle')}</h2>
-      <button class="btn ghost sm" data-act="manage">${ICON.edit}${t('manageBottles')}</button></div>
+      <div class="row"><button class="btn ghost sm" data-act="manage">${ICON.edit}${t('manageBottles')}</button>
+      <button class="icon-btn" data-close aria-label="${t('close')}">${ICON.close}</button></div></div>
     <div class="seg type" id="typeSeg">
       <button data-v="water">💧 ${t('typeWater')}</button>
       <button data-v="drink">🧋 ${t('typeDrink')}</button>
@@ -341,7 +417,7 @@ function openDrink() {
   let managing = false;
   const render = () => {
     $$('#typeSeg button', sheet.el).forEach((b) => b.classList.toggle('on', b.dataset.v === type));
-    $('#halfNote', sheet.el).style.visibility = type === 'drink' ? 'visible' : 'hidden';
+    $('#halfNote', sheet.el).hidden = type !== 'drink';
     $('#bottleGrid', sheet.el).innerHTML = state.bottles.map((b) => `
       <button class="bottle-card ${b.id === bid ? 'on' : ''}" data-bid="${b.id}">
         ${managing ? `<span class="edit-dot" data-edit="${b.id}">${ICON.edit}</span>` : ''}
@@ -350,7 +426,7 @@ function openDrink() {
       </button>`).join('') + `<button class="bottle-card add" data-act="add">${ICON.plus}<span class="bn">${t('addBottle')}</span></button>`;
     const b = state.bottles.find((x) => x.id === bid);
     const gain = b ? estimateCoins(b.capacity, type) : 0;
-    $('#gulpBtn', sheet.el).innerHTML = `${t('confirmDrink')} <span style="opacity:.9">+${coin(gain, 20)}</span>`;
+    $('#gulpBtn', sheet.el).innerHTML = `${t('logEntry')} ${b?.capacity} ml <span style="opacity:.9">+${coin(gain, 20)}</span>`;
   };
   sheet.el.addEventListener('click', (e) => {
     const tb = e.target.closest('#typeSeg button');
@@ -382,6 +458,7 @@ function doDrink(bid, type) {
   state.lastBottleId = bid;
   save();
   haptic(30);
+  if (state.sound) chime([392, 523, 659, 784]);
   scene.rain(Math.min(2, res.log.amount / 500) * (type === 'drink' ? 0.6 : 1));
   const btn = $('#drinkBtn').getBoundingClientRect();
   floatText(`+${fmtCoins(res.coins)} ${coinSVG(26)}`, btn.left + btn.width / 2, btn.top - 10);
@@ -393,6 +470,7 @@ function doDrink(bid, type) {
   toast(`${t('earned', { n: fmtCoins(res.coins) })} · ${t('wateredAll', { n: res.watered })}${res.bonus ? ' · ' + t('bonusTower') : ''}`, { icon: type === 'drink' ? '🧋' : '💧' });
   setTimeout(() => {
     scene.sync(R(), now());
+    updateViewButtons();
     const cur = res.realms[realmId()] || res;
     cur.sprouts.forEach((p, i) => setTimeout(() => {
       scene.sparkle(p.id);
@@ -490,6 +568,10 @@ function openBottleEditor(bottle, after) {
 /* ================================================================ city interaction */
 function onTap(pick) {
   if (mode === 'place') { placeTap(pick); return; }
+  if (state.sound) chime(pick.kind === 'lake' ? [784, 1046] : [523]);
+  if ($('#app').classList.contains('scenic')) return;
+  if (pick.kind === 'pavilion') { deselect(); openProgress(); return; }
+  if (pick.kind === 'steps') { deselect(); scene.mapView(); updateViewButtons(); return; }
   if (pick.kind === 'plant' || pick.kind === 'building') { haptic(8); selectObj(pick.kind, pick.id); return; }
   deselect();
   if (pick.locked) {
@@ -622,6 +704,8 @@ function startPlacing(spec) {
   if (spec.type === 'plant') spots = G.validPlantSpots(R(), R().plants.find((p) => p.id === spec.id).species, spec.id);
   if (spec.type === 'seed') spots = G.validSeedSpots(R(), now());
   placing.count = spots.length;
+  if (scene.inGarden) scene.mapView(placingIsWall());
+  updateViewButtons();
   scene.showSpots(spots, placingSize());
   $('#drinkBtn').hidden = true;
   renderPlaceBar();
@@ -723,6 +807,8 @@ function exitPlace() {
   mode = 'view';
   placing = null;
   scene.clearOverlay();
+  if (scene.inGarden) scene.home();
+  updateViewButtons();
   $('#placeBar').hidden = true;
   $('#drinkBtn').hidden = false;
 }
@@ -970,7 +1056,7 @@ function renderDiary() {
 
 async function onDiaryClick(e) {
   const pane = e.target.closest('[data-pane]');
-  if (pane) { diaryPane = pane.dataset.pane; renderDiary(); return; }
+  if (pane) { diaryPane = pane.dataset.pane; renderDiary(); if (diaryPane === 'diary') markReviewSeen(); return; }
   const dx = e.target.closest('[data-dex]');
   if (dx) { dexKind = dx.dataset.dex; renderDiary(); return; }
   const dr = e.target.closest('[data-dexrealm]');
@@ -1049,15 +1135,16 @@ function maybeMorningReview() {
     ${coverHTML()}
     <div class="row" style="margin-top:14px"><button class="btn ghost block" data-a="diary">📔 ${t('diaryTab')}</button><button class="btn block" data-close>${t('ok')}</button></div>`,
   { onClose: () => { markReviewSeen(); setTimeout(maybeRealmIntro, 300); } });
-  m.el.addEventListener('click', (e) => { if (e.target.closest('[data-a="diary"]')) { m.close(); switchTab('diary'); } });
+  m.el.addEventListener('click', (e) => { if (e.target.closest('[data-a="diary"]')) { m.close(); diaryPane = 'diary'; switchTab('diary'); } });
   return true;
 }
 
 /* ================================================================ settings */
 function openSettings() {
   const m = openSheet(`
-    <div class="sheet-head"><h2>⚙️ ${t('settings')}</h2><button class="icon-btn" data-close aria-label="${t('close')}">${ICON.close}</button></div>
+    <div class="sheet-head"><h2>${t('settings')}</h2><button class="icon-btn" data-close aria-label="${t('close')}">${ICON.close}</button></div>
     <div class="stack">
+      <p class="note">${t('viewTip')}</p>
       <div class="field"><label>${t('language')}</label>
         <div class="seg" id="langSeg"><button data-lang="zh" class="${getLang() === 'zh' ? 'on' : ''}">繁體中文</button><button data-lang="en" class="${getLang() === 'en' ? 'on' : ''}">English</button></div></div>
       <div class="field"><label>${t('dailyGoal')}：<b id="goalVal">${state.goal}</b> ml</label>
@@ -1098,19 +1185,21 @@ function openSettings() {
     if (a === 'bottles') { m.close(); setTimeout(openDrink, 230); }
     if (a === 'skip') {
       offset += 86400000;
-      try { localStorage.setItem('watertown.offset', String(offset)); } catch { /* ignore */ }
+      try { localStorage.setItem('watertown.v3.offset', String(offset)); } catch { /* ignore */ }
       m.close(); checkDay();
     }
     if (a === 'reset') {
       if (await confirmBox(t('resetQ'), { danger: true, okText: t('resetData') })) {
         m.close();
         showLoader('loading');
-        try { localStorage.removeItem(KEY); localStorage.removeItem('watertown.offset'); } catch { /* ignore */ }
+        try { localStorage.removeItem(KEY); localStorage.removeItem('watertown.v3.offset'); } catch { /* ignore */ }
         offset = 0;
-        state = G.createInitialState(now(), getLang());
+        home();
+        state = freshTown();
         save();
         renderAll();
-        setTimeout(() => { hideLoader(); showWelcome(); }, 1800);
+        renderStatic();
+        setTimeout(hideLoader, 400);
       }
     }
   });
@@ -1190,11 +1279,10 @@ function showWelcome() {
     const lb = e.target.closest('[data-lang]');
     if (lb) { changeLang(lb.dataset.lang); m.close(); setTimeout(showWelcome, 230); return; }
     if (!e.target.closest('[data-a="start"]')) return;
-    state.welcomed = true; save(); m.close();
+    m.close();
     if (!state.bottles.length) setTimeout(openNoBottle, 300);
   });
 }
 
 // handy for debugging in the console
 window.WT = { get state() { return state; }, G, save, renderAll, get scene() { return scene; } };
-void TIER_ORDER;

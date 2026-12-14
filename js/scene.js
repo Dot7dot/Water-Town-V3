@@ -1,4 +1,9 @@
 // The 3D diorama city.
+import { LakeLife } from './garden/life.js';
+import { foreground } from './garden/foreground.js';
+import { GardenCache } from './garden/cache.js';
+import { Lake } from './garden/lake.js';
+import { buildGarden, LAKE } from './garden/island.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
 import { GRID, PLANT_MAP, BUILDING_MAP } from './data.js';
@@ -8,9 +13,9 @@ import { buildIndex, terrainAt, plantStage, plantStatus, landRect, nextLandCells
 // Look of each realm: sky, light, water, tiles and the floating base.
 const THEMES = {
   town: {
-    sky: ['#9fd8ff', '#d9f1ff', '#fff3e6'], hemi: ['#dff1ff', '#ffe6cc', 1.25], sun: ['#fff4e0', 1.9],
-    water: { color: '#3fb0f0', emissive: '#1e7fc0', opacity: 0.93 }, bed: '#4f9fd0',
-    G: ['#93d56c', '#88cc63'], Gm: ['#6fc25f', '#68ba58'], S: ['#f6dfaa', '#f0d79c'], Sm: ['#e3c98e', '#ddc285'],
+    sky: ['#9fd8ff', '#d9f1ff', '#fff3e6'], hemi: ['#daeaff', '#ccc4c2', 1.4], sun: ['#fff0c4', 3.45],
+    water: { color: '#42949b', emissive: '#21595e', opacity: 0.93 }, bed: '#4f9fd0',
+    G: ['#8d9e40', '#87943c'], Gm: ['#738a34', '#6a8032'], S: ['#f6dfaa', '#f0d79c'], Sm: ['#e3c98e', '#ddc285'],
     base: ['#c99566', '#a9764d', '#8c6142', '#9b6e4a'], cloud: '#ffffff', life: false,
   },
   forest: {
@@ -56,8 +61,8 @@ export class CityScene {
   constructor(container, { onTap } = {}) {
     this.container = container;
     this.onTap = onTap;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -72,7 +77,7 @@ export class CityScene {
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
     this.target = new THREE.Vector3(0, 0, 0);
     this.targetGoal = this.target.clone();
-    this.theta = Math.PI / 4; this.thetaGoal = this.theta;
+    this.theta = -0.235; this.elevation = this.elevationGoal = 0.305; this.thetaGoal = this.theta;
     this.zoom = 1; this.zoomGoal = 1;
     this.viewH = 11; this.viewHGoal = 11;
 
@@ -81,12 +86,17 @@ export class CityScene {
     this.hemi = hemi;
     const sun = new THREE.DirectionalLight('#fff4e0', 1.9);
     this.sun = sun;
-    sun.position.set(-6, 12, 8);
+    sun.position.set(9, 13, 4);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(2048, 2048);
+    this.renderer.shadowMap.autoUpdate = false;
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      this.renderer.shadowMap.autoUpdate = false;
+      this.lake.dirty = this.renderer.shadowMap.needsUpdate = true;
+    });
     sun.shadow.camera.left = -9; sun.shadow.camera.right = 9; sun.shadow.camera.top = 9; sun.shadow.camera.bottom = -9;
     sun.shadow.camera.near = 1; sun.shadow.camera.far = 40;
-    sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02;
+    sun.shadow.bias = -0.00018; sun.shadow.normalBias = 0.009;
     sun.shadow.radius = 3;
     this.scene.add(sun);
     this.scene.add(new THREE.AmbientLight('#ffffff', 0.2));
@@ -107,8 +117,15 @@ export class CityScene {
     this.bounces = [];
     this.ghost = null;
     this.selection = null;
+    this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.clock = new THREE.Clock();
 
+    this.cache = new GardenCache();
+    this.scene.add(this.cache.quad);
+    this.lake = new Lake();
+    this.life = new LakeLife();
+    this.foreground = foreground();
+    this.scene.add(this.lake.mesh, this.life.group, this.foreground);
     this.buildIsland();
     this.buildClouds();
     this.buildSeaLife();
@@ -127,11 +144,18 @@ export class CityScene {
     const th = this.theme = THEMES[id] || THEMES.town;
     this.skies[id] ||= this.skyTexture(th.sky);
     this.scene.background = this.skies[id];
+    this.sun.position.set(...(id === 'town' ? [9,13,4] : [-6,12,8]));
     this.hemi.color.set(th.hemi[0]); this.hemi.groundColor.set(th.hemi[1]); this.hemi.intensity = th.hemi[2];
     this.sun.color.set(th.sun[0]); this.sun.intensity = th.sun[1];
     this.waterMat.color.set(th.water.color); this.waterMat.emissive.set(th.water.emissive); this.waterMat.opacity = th.water.opacity;
     this.cloudMat.color.set(th.cloud); this.cloudMat.emissive.set(th.cloud);
-    this.clouds.visible = !th.life;
+    this.plan = false;
+    this.inGarden = id === 'town';
+    this.clouds.visible = !th.life && !this.inGarden;
+    this.lake.mesh.visible = this.inGarden;
+    this.foreground.visible = this.life.group.visible = this.inGarden;
+    this.theta = this.thetaGoal = this.inGarden ? -0.235 : Math.PI / 4;
+    this.elevation = this.elevationGoal = this.inGarden ? 0.305 : 0.62;
     this.seaLife.visible = th.life;
   }
 
@@ -152,6 +176,7 @@ export class CityScene {
     this.waterGeo = new THREE.BoxGeometry(1.0, 0.1, 1.0);
     this.waterMat = new THREE.MeshStandardMaterial({ color: '#3fb0f0', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.93, emissive: '#1e7fc0', emissiveIntensity: 0.18 });
     this.ghostMat = new THREE.MeshBasicMaterial({ map: this.lockedTexture(), transparent: true, opacity: 0.85, depthWrite: false });
+    this.meadow = new Map();
     this.landKey = null;
     this.landLevel = null;
     this.rising = [];
@@ -184,7 +209,12 @@ export class CityScene {
     const oldRect = this.rect;
     this.landKey = key;
     this.landLevel = state.landLevel;
+    this.plan = false;
     this.rect = rect;
+    if (this.garden) {
+      this.garden.children.forEach(mesh => { mesh.geometry.dispose(); mesh.material.dispose(); });
+      this.garden = null;
+    }
     this.tiles.clear();
     this.tileMeshes = [];
     this.ghostTiles = [];
@@ -211,7 +241,7 @@ export class CityScene {
           cell.add(m); this.tileMeshes.push(m);
         }
         this.tiles.add(cell);
-        if (isNew(x, z)) {
+        if (!this.reducedMotion && isNew(x, z)) {
           const d = Math.abs(x - (x0 + x1) / 2) + Math.abs(z - (z0 + z1) / 2);
           cell.position.y = -3; cell.scale.setScalar(0.2);
           this.rising.push({ obj: cell, t: -0.35 - d * 0.06 });
@@ -219,7 +249,7 @@ export class CityScene {
       }
     }
     // next expansion preview
-    for (const { x, z } of nextLandCells(state)) {
+    for (const { x, z } of this.inGarden ? [] : nextLandCells(state)) {
       const c = cellCenter(x, z);
       const g = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), this.ghostMat);
       g.rotation.x = -Math.PI / 2;
@@ -230,6 +260,19 @@ export class CityScene {
     // floating soil base sized to the open land
     const w = x1 - x0 + 1; const d = z1 - z0 + 1;
     const cx = (x0 + x1 + 1) / 2 - H; const cz = (z0 + z1 + 1) / 2 - H;
+    if (this.inGarden) {
+      this.garden = buildGarden(w, d);
+      this.garden.position.set(cx, 0, z0 - H);
+      this.tiles.add(this.garden);
+      this.lake.uniforms.shore.value.set(cx, cz - 0.37, w / 2 + 2.34, d / 2 + 1.52);
+      this.fitView(true);
+      if (!oldRect || !grew) {
+        this.viewH = this.viewHGoal;
+        this.target.copy(this.targetGoal);
+        this.updateCamera();
+      }
+      return;
+    }
     const slab = (bw, h, bd, y, color, r) => {
       const ww = Math.max(0.6, bw); const dd = Math.max(0.6, bd);
       const m = new THREE.Mesh(new RoundedBoxGeometry(ww, h, dd, 3, Math.min(r, ww / 2 - 0.01, dd / 2 - 0.01, h / 2 - 0.01)), mat(color));
@@ -261,7 +304,18 @@ export class CityScene {
       const alt = (x + z) % 2 === 0;
       const th = this.theme;
       const pal = terrain === 'S' ? (moist ? th.Sm : th.S) : (moist ? th.Gm : th.G);
-      m.material = mat(alt ? pal[0] : pal[1]);
+      const shade = alt ? pal[0] : pal[1];
+      if (this.inGarden && !this.meadow.has(shade)) {
+        const turf = mat(shade).clone();
+        turf.map = this.lake.uniforms.noiseMap.value.clone();
+        turf.map.minFilter = THREE.LinearMipmapLinearFilter;
+        turf.map.generateMipmaps = true;
+        turf.map.needsUpdate = true;
+        turf.map.repeat.set(0.67, 0.67);
+        turf.color.multiplyScalar(1.52);
+        this.meadow.set(shade, turf);
+      }
+      m.material = this.inGarden ? this.meadow.get(shade) : mat(shade);
     }
   }
 
@@ -374,6 +428,7 @@ export class CityScene {
     for (const [id, node] of this.nodes) {
       if (!seen.has(id)) { this.objects.remove(node.obj); this.nodes.delete(id); }
     }
+    this.lake.dirty = this.renderer.shadowMap.needsUpdate = true;
     this.collectAnimated();
     if (this.selection) this.select(this.selection.id);
   }
@@ -390,11 +445,15 @@ export class CityScene {
   resize() {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
+    if (!this.container.clientWidth || (this.width === w && this.height === h)) return;
+    this.width = w; this.height = h;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2600000 / (w * h))));
     this.renderer.setSize(w, h, false);
     this.canvas.style.width = '100%'; this.canvas.style.height = '100%';
     this.aspect = w / h;
     this.fitView(false);
     this.viewH = this.viewHGoal;
+    if (this.plan) this.mapView();
     this.updateCamera();
   }
 
@@ -403,6 +462,17 @@ export class CityScene {
     if (!this.aspect) return;
     const [x0, z0, x1, z1] = this.rect || [0, 0, GRID - 1, GRID - 1];
     const w = x1 - x0 + 1; const d = z1 - z0 + 1;
+    if (this.inGarden) {
+      const wide = Math.max(w, d);
+      const span = wide + 6.95 + 0.19 * (wide - 3);
+      const vh = Math.max(span / this.aspect, 10.23 + (d - 3) * 0.63);
+      this.viewHGoal = vh;
+      if (recenter) {
+        this.targetGoal.set((x0 + x1 + 1) / 2 - H, 1.28, (z0 + z1 + 1) / 2 - H - 0.37);
+        this.zoomGoal = 1;
+      }
+      return;
+    }
     const span = (w + d) * 0.7071 + 1.8; // isometric screen width of the land + margin
     let vh = this.aspect < 0.8 ? span / this.aspect * (w + d > 10 ? 0.78 : 0.95) : Math.max(span / this.aspect, (w + d) * 0.45 + 3.5);
     vh = Math.max(vh, 7);
@@ -419,9 +489,13 @@ export class CityScene {
   updateCamera() {
     const halfH = this.viewH / 2 / this.zoom;
     const halfW = halfH * this.aspect;
-    Object.assign(this.camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH });
+    // All rays, including those at the bottom of a zoomed-out portrait
+    // viewport, must intersect the water in front of the camera.
+    const elev = this.elevation;
+    const dist = 40 + halfH / Math.sin(elev);
+    Object.assign(this.camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH, far: 2 * dist + 40 });
     this.camera.updateProjectionMatrix();
-    const elev = 0.62; const dist = 40;
+    this.lake.dirty = true;
     this.camera.position.set(
       this.target.x + Math.sin(this.theta) * Math.cos(elev) * dist,
       this.target.y + Math.sin(elev) * dist,
@@ -430,7 +504,23 @@ export class CityScene {
     this.camera.lookAt(this.target);
   }
 
-  rotateView(dir) { this.thetaGoal += dir * Math.PI / 2; }
+  mapView(wall = false) {
+    this.plan = true;
+    const [x0, z0, x1, z1] = this.rect;
+    const w = x1 - x0 + 1, d = z1 - z0 + 1;
+    this.thetaGoal = wall ? -0.52 : 0;
+    this.elevationGoal = wall ? 0.54 : 1.12;
+    this.targetGoal.set((x0 + x1 + 1) / 2 - H, 0.25, (z0 + z1 + 1) / 2 - H);
+    this.zoomGoal = THREE.MathUtils.clamp(this.viewHGoal / Math.max((w + 1.35) / this.aspect, d * 1.35 + 1.4), 0.7, 3.2);
+  }
+
+  home() {
+    this.plan = false;
+    this.thetaGoal = this.inGarden ? -0.235 : Math.PI / 4;
+    this.elevationGoal = this.inGarden ? 0.305 : 0.62;
+    this.fitView(true);
+  }
+
   setZoom(z) { this.zoomGoal = Math.max(0.7, Math.min(3.2, z)); }
 
   bindInput() {
@@ -462,7 +552,12 @@ export class CityScene {
       }
       if (pts.size === 1 && start) {
         if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) moved = true;
-        if (moved) this.pan(e.clientX - prev.x, e.clientY - prev.y);
+        if (moved) {
+          if (this.inGarden && !e.shiftKey && !this.plan) {
+            this.thetaGoal -= (e.clientX - prev.x) * 0.008;
+            this.elevationGoal = THREE.MathUtils.clamp(this.elevationGoal + (e.clientY - prev.y) * 0.006, 0.18, 1.35);
+          } else this.pan(e.clientX - prev.x, e.clientY - prev.y);
+        }
       }
     });
     const end = (e) => {
@@ -471,7 +566,7 @@ export class CityScene {
       if (pts.size < 2 && pinch) {
         pinch = null;
         // snap rotation to the nearest quarter for a tidy isometric view
-        this.thetaGoal = Math.round((this.thetaGoal - Math.PI / 4) / (Math.PI / 2)) * (Math.PI / 2) + Math.PI / 4;
+        if (!this.inGarden) this.thetaGoal = Math.round((this.thetaGoal - Math.PI / 4) / (Math.PI / 2)) * (Math.PI / 2) + Math.PI / 4;
       }
       if (pts.size === 0 && start && !moved && performance.now() - start.t < 600 && e.type === 'pointerup') {
         const pick = this.pick(e.clientX, e.clientY);
@@ -489,7 +584,7 @@ export class CityScene {
     const right = new THREE.Vector3(Math.cos(this.theta), 0, -Math.sin(this.theta));
     const fwd = new THREE.Vector3(-Math.sin(this.theta), 0, -Math.cos(this.theta));
     this.target.addScaledVector(right, -dx * worldPerPx);
-    this.target.addScaledVector(fwd, dy * worldPerPx / Math.sin(0.62) * 0.9);
+    this.target.addScaledVector(fwd, dy * worldPerPx / Math.sin(this.elevation) * 0.9);
     const [x0, z0, x1, z1] = this.rect || [0, 0, GRID - 1, GRID - 1];
     this.target.x = Math.max(x0 - H - 1, Math.min(x1 + 1 - H + 1, this.target.x));
     this.target.z = Math.max(z0 - H - 1, Math.min(z1 + 1 - H + 1, this.target.z));
@@ -502,13 +597,31 @@ export class CityScene {
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    const hits = ray.intersectObjects([...this.objects.children, ...this.tiles.children, ...this.overlay.children], true);
+    const hits = ray.intersectObjects([this.objects, this.tiles, this.overlay, ...(this.inGarden ? [this.lake.mesh] : [])], true);
+    // A decorative branch must never swallow a placement in the overhead view.
+    if (this.plan) {
+      const playable = hits.findIndex(hit => {
+        let node = hit.object;
+        while (node && !node.userData.kind) node = node.parent;
+        return node && ['plant', 'building', 'tile'].includes(node.userData.kind);
+      });
+      if (playable > 0) hits.unshift(hits.splice(playable, 1)[0]);
+    }
+    if (this.plan && this.overlay.children.length) {
+      const mark = hits.findIndex(hit => hit.object.userData.kind === 'cellmark' || hit.object.userData.kind === 'wallslot');
+      if (mark > 0) hits.unshift(hits.splice(mark, 1)[0]);
+    }
     for (const h of hits) {
       let o = h.object;
       while (o && !o.userData.kind && o.parent) o = o.parent;
       if (!o || !o.userData.kind) continue;
       const cell = { x: Math.floor(h.point.x + H), z: Math.floor(h.point.z + H) };
       const res = { kind: o.userData.kind, id: o.userData.id, cell, point: h.point };
+      if (!this.reducedMotion && res.kind === 'lake') {
+        this.lake.disturb(h.point);
+        this.life.attract(h.point);
+      }
+      if (!this.reducedMotion && (res.kind === 'canopy' || res.kind === 'shore')) this.life.scatter(h.point);
       if (o.userData.kind === 'tile') { res.cell = { x: o.userData.x, z: o.userData.z }; res.locked = !!o.userData.locked; }
       if (o.userData.kind === 'wallslot') { res.kind = 'wall'; res.wall = o.userData.wall; return res; }
       if (o.userData.kind === 'cellmark') { res.kind = 'tile'; res.mark = true; res.cell = { x: o.userData.x, z: o.userData.z }; return res; }
@@ -636,6 +749,7 @@ export class CityScene {
 
   /* --------------------------------------------------------- FX */
   rain(intensity = 1) {
+    if (this.reducedMotion) return;
     const n = Math.round(50 * intensity);
     const g = new THREE.SphereGeometry(0.05, 8, 6);
     const m = new THREE.MeshStandardMaterial({ color: '#6cc6ff', transparent: true, opacity: 0.85, roughness: 0.1 });
@@ -653,6 +767,7 @@ export class CityScene {
   }
 
   sparkle(id) {
+    if (this.reducedMotion) return;
     const node = this.nodes.get(id);
     if (!node) return;
     const c = new THREE.Box3().setFromObject(node.obj).getCenter(new THREE.Vector3());
@@ -678,15 +793,43 @@ export class CityScene {
   /* --------------------------------------------------------- loop */
   loop() {
     requestAnimationFrame(this.loop);
-    const dt = Math.min(this.clock.getDelta(), 0.05);
-    const t = this.clock.elapsedTime;
+    if (document.hidden || !this.canvas.clientWidth) return;
+    const ms = performance.now();
+    if (ms - this.lastFrame < (this.reducedMotion && !this.bounces.length && !this.particles.length && !this.moving ? 200 : 1000 / 45)) return;
+    this.lastFrame = ms;
+    const elapsed = this.clock.getDelta();
+    const dt = Math.min(elapsed, 0.12);
+    const instant = this.reducedMotion || elapsed > 0.12;
+    if (instant && (this.theta !== this.thetaGoal || this.elevation !== this.elevationGoal ||
+        this.zoom !== this.zoomGoal || this.viewH !== this.viewHGoal || !this.target.equals(this.targetGoal))) {
+      this.theta = this.thetaGoal;
+      this.elevation = this.elevationGoal;
+      this.zoom = this.zoomGoal;
+      this.viewH = this.viewHGoal;
+      this.target.copy(this.targetGoal);
+      this.updateCamera();
+    }
+    const t = this.reducedMotion ? 0 : this.clock.elapsedTime;
     // smooth camera
     let changed = false;
     if (Math.abs(this.thetaGoal - this.theta) > 0.0005) { this.theta += (this.thetaGoal - this.theta) * Math.min(1, dt * 8); changed = true; }
     if (Math.abs(this.zoomGoal - this.zoom) > 0.0005) { this.zoom += (this.zoomGoal - this.zoom) * Math.min(1, dt * 10); changed = true; }
     if (Math.abs(this.viewHGoal - this.viewH) > 0.001) { this.viewH += (this.viewHGoal - this.viewH) * Math.min(1, dt * 3); changed = true; }
     if (this.targetGoal.distanceToSquared(this.target) > 1e-6) { this.target.lerp(this.targetGoal, Math.min(1, dt * 3)); changed = true; }
+    if (Math.abs(this.elevationGoal - this.elevation) > 0.0005) {
+      this.elevation += (this.elevationGoal - this.elevation) * Math.min(1, dt * 8); changed = true;
+    }
+    this.moving = changed;
     if (changed) this.updateCamera();
+    if (this.inGarden) {
+      this.lake.uniforms.time.value = t;
+      this.life.update(t, this.lake);
+      this.foreground.visible = !this.plan;
+      if (this.lake.dirty) {
+        this.lake.reflect(this);
+        this.cache.bake(this);
+      }
+    }
 
     this.waterMat.emissiveIntensity = 0.16 + Math.sin(t * 1.5) * 0.05;
     for (const o of this.animated) {
@@ -712,6 +855,7 @@ export class CityScene {
       const e = 1 - Math.pow(1 - k, 3);
       r.obj.position.y = -3 * (1 - e) + Math.sin(k * Math.PI) * 0.25;
       r.obj.scale.setScalar(0.2 + 0.8 * e);
+      if (k >= 1) this.lake.dirty = this.renderer.shadowMap.needsUpdate = true;
       if (k >= 1) { r.obj.position.y = 0; r.obj.scale.setScalar(1); this.rising.splice(i, 1); }
     }
     for (const g of this.ghostTiles) g.position.y = -0.06 + Math.sin(t * 1.6 + g.userData.phase) * 0.04;
@@ -762,14 +906,24 @@ export class CityScene {
         if (k >= 1) { b.obj.scale.setScalar(1); this.bounces.splice(i, 1); }
       }
     }
+    this.render();
+  }
+
+  render() {
+    if (this.inGarden) {
+      this.cache.quad.visible = true;
+      this.garden.visible = false;
+    }
     this.renderer.render(this.scene, this.camera);
+    this.cache.quad.visible = false;
+    if (this.garden) this.garden.visible = true;
   }
 
   // Returns a PNG data URL of the current city (without editing overlays).
   capture() {
     const hidden = [this.overlay, this.markers, this.ghost, this.selection?.ring].filter(Boolean);
     hidden.forEach((o) => { o.visible = false; });
-    this.renderer.render(this.scene, this.camera);
+    this.render();
     const url = this.canvas.toDataURL('image/png');
     hidden.forEach((o) => { o.visible = true; });
     return url;

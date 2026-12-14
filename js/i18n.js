@@ -1,7 +1,11 @@
 // Traditional Chinese / English strings.
 const STR = {
   zh: {
-    appName: '喝水小鎮',
+    appName: '喝水小鎮', town: '回到小鎮', home: '小鎮全景', plan: '切換俯視地圖',
+    mute: '關閉音效', unmute: '開啟音效', resetView: '重設視角', scenic: '隱藏介面', leaveScenic: '顯示介面',
+    progressTitle: '小鎮成長', waterToday: '今日飲水', dayNumber: '第 {n} 天', gardenTitle: '湖心小鎮', logWater: '記錄喝水', logEntry: '記錄',
+    viewTip: '拖曳可環繞小島，雙指或滾輪可縮放。點石階俯瞰土地，點亭子查看進度，點湖面逗錦鯉。',
+
     tagline: '喝一口水，城市就長大一點',
     loading: '城市灌溉中…',
     didYouKnow: '你知道嗎？',
@@ -46,7 +50,7 @@ const STR = {
     realmLocked: '「{prev}」的土地達到 {need} 就會開放「{name}」（目前 {size}）',
     realmNew: '新領地開放！',
     realmGo: '前往看看',
-    realmIntroHow: '每個領地都有自己的植物和建築。點上方資訊卡左右兩側的箭頭，就能切換領地；每次喝水，所有領地都會一起被灌溉、一起長大。',
+    realmIntroHow: '每個領地都有自己的植物和建築。點飲水進度卡，再用左右箭頭，就能切換領地；每次喝水，所有領地都會一起被灌溉、一起長大。',
     realmShop: '{name}商店',
     realmShopHint: '這裡賣的建築只能放在這個領地，切換領地可以看到其他商品。',
     realmLabel: '領地',
@@ -169,7 +173,11 @@ const STR = {
     tierHint_lush: '水分豐沛，水生植物要出現了！',
   },
   en: {
-    appName: 'Water Town',
+    appName: 'Water Town', town: 'Back to town', home: 'Town overview', plan: 'Toggle map view',
+    mute: 'Mute sounds', unmute: 'Enable sounds', resetView: 'Reset view', scenic: 'Hide controls', leaveScenic: 'Show controls',
+    progressTitle: 'Town progress', waterToday: 'Today', dayNumber: 'Day {n}', gardenTitle: 'Lake town', logWater: 'Log water', logEntry: 'Log',
+    viewTip: 'Drag to orbit, pinch or scroll to zoom. Tap the stairs for the map, the pavilion for progress or the lake to play with koi.',
+
     tagline: 'Every sip helps your city grow',
     loading: 'Watering the city…',
     didYouKnow: 'Did you know?',
@@ -213,7 +221,7 @@ const STR = {
     realmLocked: '{name} opens when {prev} reaches {need} land (now {size})',
     realmNew: 'A new realm is open!',
     realmGo: 'Take me there',
-    realmIntroHow: 'Each realm has its own plants and buildings. Tap the arrows on the left and right of the info card to switch realms — every drink waters and grows all realms together.',
+    realmIntroHow: 'Each realm has its own plants and buildings. Open the hydration card and use the arrows to switch realms — every drink waters and grows all realms together.',
     realmShop: '{name} Shop',
     realmShopHint: 'These buildings can only be placed in this realm. Switch realms to see other goods.',
     realmLabel: 'Realm',

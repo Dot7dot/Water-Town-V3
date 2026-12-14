@@ -4,10 +4,10 @@ import { showLoader, hideLoader } from './loader.js';
 
 function peekLang() {
   try {
-    const raw = localStorage.getItem('watertown.v1');
+    const raw = localStorage.getItem('watertown.v3');
     if (raw) return JSON.parse(raw).lang || 'zh';
   } catch { /* ignore */ }
-  return (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'zh';
+  return 'zh';
 }
 
 setLang(peekLang());
@@ -23,7 +23,7 @@ try {
   throw err;
 }
 
-const MIN_MS = 1800; // let people read at least one tip
+const MIN_MS = 400;
 setTimeout(() => {
   hideLoader();
   window.dispatchEvent(new Event('wt:ready'));
