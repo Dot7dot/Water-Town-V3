@@ -3,8 +3,8 @@ const STR = {
   zh: {
     appName: '喝水小鎮', town: '回到小鎮', home: '小鎮全景', plan: '切換俯視地圖',
     mute: '關閉音效', unmute: '開啟音效', resetView: '重設視角', scenic: '隱藏介面', leaveScenic: '顯示介面',
-    progressTitle: '小鎮成長', waterToday: '今日飲水', dayNumber: '第 {n} 天', gardenTitle: '湖心小鎮', logWater: '記錄喝水', logEntry: '記錄',
-    viewTip: '拖曳可環繞小島，雙指或滾輪可縮放。點石階俯瞰土地，點亭子查看進度，點湖面逗錦鯉。',
+    progressTitle: '小鎮成長', waterToday: '今日飲水', dayNumber: '第 {n} 天', townLand: '小鎮', nextLand: '距擴建還差 {n} ml', fullLand: '全島已開放', logWater: '記錄喝水', logEntry: '記錄',
+    viewTip: '拖曳可環繞小島，雙指或滾輪可縮放。點水滴或水車查看成長進度，點木牌俯瞰下一片土地。點水面可以逗錦鯉。',
 
     tagline: '喝一口水，城市就長大一點',
     loading: '城市灌溉中…',
@@ -175,8 +175,8 @@ const STR = {
   en: {
     appName: 'Water Town', town: 'Back to town', home: 'Town overview', plan: 'Toggle map view',
     mute: 'Mute sounds', unmute: 'Enable sounds', resetView: 'Reset view', scenic: 'Hide controls', leaveScenic: 'Show controls',
-    progressTitle: 'Town progress', waterToday: 'Today', dayNumber: 'Day {n}', gardenTitle: 'Lake town', logWater: 'Log water', logEntry: 'Log',
-    viewTip: 'Drag to orbit, pinch or scroll to zoom. Tap the stairs for the map, the pavilion for progress or the lake to play with koi.',
+    progressTitle: 'Town progress', waterToday: 'Today', dayNumber: 'Day {n}', townLand: 'Town', nextLand: '{n} ml to expand', fullLand: 'All land unlocked', logWater: 'Log water', logEntry: 'Log',
+    viewTip: 'Drag to orbit, pinch or scroll to zoom. Tap the drop or waterwheel for progress, the sign for the expansion map or the water to play with koi.',
 
     tagline: 'Every sip helps your city grow',
     loading: 'Watering the city…',

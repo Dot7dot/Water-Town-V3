@@ -1,5 +1,5 @@
 import * as T from '../../vendor/three.module.min.js';
-import { rng } from '../models.js';
+import { rng } from './geometry.js';
 
 // Out-of-focus branches at the viewer's shoreline. Paint once at reduced
 // resolution and composite after the water, including in photo mode.
@@ -56,4 +56,54 @@ export function foreground() {
     group.add(mesh);
   }
   return group;
+}
+
+// Distant canopy layers and shafts of light are painted once per realm.
+export function realmSky(stops, sea) {
+  const canvas = document.createElement('canvas');
+  const w = canvas.width = 1280, h = canvas.height = 1024;
+  const ctx = canvas.getContext('2d'), rnd = rng('sunbeams');
+  const bg = ctx.createLinearGradient(0,0,0,h);
+  stops.forEach((c,i)=>bg.addColorStop(i/2,c));
+  ctx.fillStyle = bg;
+  ctx.fillRect(0,0,w,h);
+  for (let k=0;k<4;k++) {
+    const shade = sea ? ['#187799','#10577d','#083558','#062448'] : ['#73b09a','#3b9377','#1b6959','#09514a'];
+    ctx.fillStyle = shade[k];
+    ctx.globalAlpha = 0.4+k*0.1;
+    for (let i=0;i<w;i+=7) {
+      const y = h*(0.746+0.117*k-0.204*(2*i/w-1)**2)+31*Math.sin(k*2.39+i*0.014)+rnd()*17;
+      ctx.fillRect(i,y,8,h);
+      for (let j=0;j<8;j++) {
+        const r = 7+rnd()*24;
+        ctx.beginPath();
+        ctx.ellipse(i+rnd()*26,y-rnd()*39,sea?r*0.36:r,sea?r*2.4:r*0.82,0.47-rnd(),0,Math.PI*2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
+  for (let i=0;i<26;i++) {
+    const x = rnd()*w*1.42, radius = 10+rnd()*112;
+    const light = ctx.createLinearGradient(x-radius,0,x+radius,2*radius*0.514);
+    light.addColorStop(0,'#ffffff00');
+    light.addColorStop(0.5,sea?'#b5fff72c':'#fffee827');
+    light.addColorStop(1,'#ffffff00');
+    ctx.fillStyle = light;
+    ctx.fillRect(0,0,w,h);
+  }
+  const haze = ctx.createRadialGradient(w*0.61,30,12,w*0.61,30,h);
+  haze.addColorStop(0,sea?'#f0fff8b0':'#fffad6cc');
+  haze.addColorStop(1,'#ffffff00');
+  ctx.fillStyle = haze;
+  ctx.fillRect(0,0,w,h);
+  for (let i=0;i<250;i++) {
+    ctx.fillStyle = sea?'#acffff8c':'#ffffb998';
+    ctx.beginPath();
+    ctx.arc(rnd()*w,rnd()*h,rnd()*2.1,0,Math.PI*2);
+    ctx.fill();
+  }
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  return map;
 }

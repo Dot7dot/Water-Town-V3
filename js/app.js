@@ -238,6 +238,8 @@ function renderCoins(pop = false) {
 function renderHUD() {
   const st = G.dayStats(state, today());
   const ratio = st.eff / state.goal;
+  scene.spring.drop.fill.value = Math.min(1,ratio);
+  const land = G.landProgress(R());
   const percent = Math.round(ratio * 100);
   const amt = n => Math.round(n).toLocaleString('en-US');
   $('#hudCard').innerHTML = `
@@ -245,7 +247,8 @@ function renderHUD() {
       <span class="meter-title">${ART.water} ${t('waterToday')}<b>${percent}%</b></span>
       <span class="meter-amount">${amt(st.eff)} <small>/ ${amt(state.goal)} ml</small></span>
       <span class="meter-track"><i style="width:${Math.min(100, percent)}%"></i></span>
-      <span class="meter-realm">${ART.growth}${realmId() === 'town' ? t('gardenTitle') : L(REALM_MAP[realmId()].short)}<span>${t('dayNumber', {n: G.dayDiff(state.startDay, today()) + 1})}</span>${ICON.chevR}</span>
+      <span class="meter-realm">${ART.growth}${realmId() === 'town' ? t('townLand') : L(REALM_MAP[realmId()].short)} ${land.size.w}×${land.size.h}<span>${t('dayNumber', {n: G.dayDiff(state.startDay, today()) + 1})}</span>${ICON.chevR}</span>
+      <span class="meter-expand">${land.done ? t('fullLand') : t('nextLand',{n:amt(Math.ceil(land.remaining))})}</span>
     </button>`;
 }
 
@@ -359,6 +362,7 @@ let iconWasThirsty = null;
 function renderThirstIcon() {
   const info = G.thirstInfo(state, now());
   const on = info.overdue;
+  scene.spring.drop.thirsty.value = on;
   document.body.classList.toggle('thirsty-mode', on);
   const nudge = $('#drinkNudge');
   nudge.hidden = !on;
@@ -570,8 +574,8 @@ function onTap(pick) {
   if (mode === 'place') { placeTap(pick); return; }
   if (state.sound) chime(pick.kind === 'lake' ? [784, 1046] : [523]);
   if ($('#app').classList.contains('scenic')) return;
-  if (pick.kind === 'pavilion') { deselect(); openProgress(); return; }
-  if (pick.kind === 'steps') { deselect(); scene.mapView(); updateViewButtons(); return; }
+  if (pick.kind === 'drop' || pick.kind === 'mill') { deselect(); openProgress(); return; }
+  if (pick.kind === 'map') { deselect(); scene.mapView(); updateViewButtons(); return; }
   if (pick.kind === 'plant' || pick.kind === 'building') { haptic(8); selectObj(pick.kind, pick.id); return; }
   deselect();
   if (pick.locked) {
@@ -704,7 +708,7 @@ function startPlacing(spec) {
   if (spec.type === 'plant') spots = G.validPlantSpots(R(), R().plants.find((p) => p.id === spec.id).species, spec.id);
   if (spec.type === 'seed') spots = G.validSeedSpots(R(), now());
   placing.count = spots.length;
-  if (scene.inGarden) scene.mapView(placingIsWall());
+  scene.mapView(placingIsWall());
   updateViewButtons();
   scene.showSpots(spots, placingSize());
   $('#drinkBtn').hidden = true;
@@ -807,7 +811,7 @@ function exitPlace() {
   mode = 'view';
   placing = null;
   scene.clearOverlay();
-  if (scene.inGarden) scene.home();
+  scene.home();
   updateViewButtons();
   $('#placeBar').hidden = true;
   $('#drinkBtn').hidden = false;
@@ -1117,14 +1121,29 @@ function openDexDetail(kind, id) {
   }
   rows.push(['📅', disc ? t('discoveredOn', { d: fmtDay(disc) }) : t('notDiscovered')]);
   const showName = disc || kind === 'building';
-  openModal(`
+  const stages = disc && kind === 'plant' ? ['sprout', 'young', 'mature', ...(x.bloom ? ['bloom'] : []), ...(x.fruit ? ['fruit'] : []), 'dead'] : [];
+  const current = stages.at(-2);
+  const detail = openModal(`
     <div class="dex-detail ${disc ? '' : 'locked'}">
-      <img src="${thumbnail(kind, id)}" alt="" class="animate__animated animate__bounceIn" />
+      <img src="${thumbnail(kind, id, current)}" alt="${current ? t('stage_'+current) : ''}" class="animate__animated animate__bounceIn" />
+      ${stages.length ? `<div class="growth-steps" role="group" aria-label="${t('stage')}">
+        ${stages.map(stage=>`<button type="button" data-growth="${stage}" aria-pressed="${stage===current}">${t('stage_'+stage)}</button>`).join('')}
+      </div>` : ''}
       <h2>${esc(showName ? L(x.name) : t('unknown'))}</h2>
       <p>${esc(disc ? L(x.desc) : `${t('hint')}：${kind === 'plant' ? x.habitat.map((h) => habText(h, x.realm || 'town')).join('、') : L(x.desc)}`)}</p>
       <div class="kv">${rows.map(([k, v]) => `<div><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join('')}</div>
       <div class="row end" style="margin-top:14px"><button class="btn sm" data-close>${t('close')}</button></div>
     </div>`);
+  if (stages.length) {
+    const image = detail.el.querySelector('.dex-detail img');
+    const buttons = detail.el.querySelectorAll('[data-growth]');
+    for (const button of buttons) button.addEventListener('click', () => {
+      const stage = button.dataset.growth;
+      image.src = thumbnail(kind,id,stage);
+      image.alt = t('stage_'+stage);
+      for (const item of buttons) item.setAttribute('aria-pressed',String(item===button));
+    });
+  }
 }
 
 function maybeMorningReview() {

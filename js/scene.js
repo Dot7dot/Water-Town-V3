@@ -1,9 +1,10 @@
 // The 3D diorama city.
+import { Spring } from './garden/spring.js';
 import { LakeLife } from './garden/life.js';
-import { foreground } from './garden/foreground.js';
+import { foreground, realmSky } from './garden/foreground.js';
 import { GardenCache } from './garden/cache.js';
 import { Lake } from './garden/lake.js';
-import { buildGarden, LAKE } from './garden/island.js';
+import { buildGarden, wildIsland } from './garden/island.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
 import { GRID, PLANT_MAP, BUILDING_MAP } from './data.js';
@@ -11,26 +12,33 @@ import { buildPlant, buildBuilding, buildWallPlant, BUILD_SPEC, warnSprite, mat,
 import { buildIndex, terrainAt, plantStage, plantStatus, landRect, nextLandCells, realmOf } from './game.js';
 
 // Look of each realm: sky, light, water, tiles and the floating base.
+const TOWN_ANGLE = 0.67, TOWN_ELEVATION = 0.602;
 const THEMES = {
   town: {
-    sky: ['#9fd8ff', '#d9f1ff', '#fff3e6'], hemi: ['#daeaff', '#ccc4c2', 1.4], sun: ['#fff0c4', 3.45],
-    water: { color: '#42949b', emissive: '#21595e', opacity: 0.93 }, bed: '#4f9fd0',
-    G: ['#8d9e40', '#87943c'], Gm: ['#738a34', '#6a8032'], S: ['#f6dfaa', '#f0d79c'], Sm: ['#e3c98e', '#ddc285'],
-    base: ['#c99566', '#a9764d', '#8c6142', '#9b6e4a'], cloud: '#ffffff', life: false,
+    sky: ['#9fd8ff', '#d9f1ff', '#fff3e6'], hemi: ['#dcf3ff', '#e0cbba', 1.69], sun: ['#fff0cf', 2.95],
+    water: { color: '#2ebfdd', emissive: '#0285be', opacity: 0.93 }, bed: '#4f9fd0',
+    G: ['#a4d554', '#93c94d'], Gm: ['#74c34f', '#6fbc49'], S: ['#f6dfaa', '#f0d79c'], Sm: ['#e3c98e', '#ddc285'],
+    cloud: '#ffffff', life: false,
   },
   forest: {
-    sky: ['#9fdcb8', '#e0f4dc', '#fff4dc'], hemi: ['#e6ffe8', '#e8d9b0', 1.2], sun: ['#fff1cc', 1.75],
+    sky: ['#9fdcb8', '#e0f4dc', '#fff4dc'], hemi: ['#edfff1', '#ffedc8', 1.65], sun: ['#fff1cc', 2.33],
     water: { color: '#2fb5a5', emissive: '#0f7f74', opacity: 0.92 }, bed: '#2f8f86',
     G: ['#5fae4e', '#57a548'], Gm: ['#4a9a44', '#44913e'], S: ['#ddd6c3', '#d3cbb5'], Sm: ['#c5bea6', '#bdb59c'],
-    base: ['#8a5a3a', '#6e4630', '#5a3826', '#6f6a5a'], cloud: '#effff0', life: false,
+    cloud: '#effff0', life: false,
   },
   sea: {
     sky: ['#9be8f7', '#2fa6d6', '#0e4f8f'], hemi: ['#c8f6ff', '#1d5f8f', 1.35], sun: ['#d6fbff', 1.6],
     water: { color: '#123a7a', emissive: '#0a2a6a', opacity: 0.86 }, bed: '#0a1f45',
     G: ['#8f9bb3', '#8693ab'], Gm: ['#7a86a3', '#73809c'], S: ['#f2e2b8', '#ead9ad'], Sm: ['#dccb9c', '#d4c393'],
-    base: ['#cdb88a', '#a8936a', '#8a7756', '#8f8f9a'], cloud: '#ffffff', life: true,
+    cloud: '#ffffff', life: true,
   },
 };
+// Plants are grown into unique vertex buffers. Only release these, never
+// the shared building template geometry or the common foliage material.
+function releasePlant(root) {
+  root.traverse(o => { if (o.userData.plantGeometry) o.geometry.dispose(); });
+}
+
 const plantBaseY = (sp) => (sp.float ? WATER_Y : sp.sink ? -0.3 : 0);
 
 const WATER_Y = -0.08;
@@ -77,7 +85,7 @@ export class CityScene {
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
     this.target = new THREE.Vector3(0, 0, 0);
     this.targetGoal = this.target.clone();
-    this.theta = -0.235; this.elevation = this.elevationGoal = 0.305; this.thetaGoal = this.theta;
+    this.theta = TOWN_ANGLE; this.elevation = this.elevationGoal = TOWN_ELEVATION; this.thetaGoal = this.theta;
     this.zoom = 1; this.zoomGoal = 1;
     this.viewH = 11; this.viewHGoal = 11;
 
@@ -124,8 +132,9 @@ export class CityScene {
     this.scene.add(this.cache.quad);
     this.lake = new Lake();
     this.life = new LakeLife();
+    this.spring = new Spring();
     this.foreground = foreground();
-    this.scene.add(this.lake.mesh, this.life.group, this.foreground);
+    this.scene.add(this.lake.mesh, this.life.group, this.foreground, this.spring.group);
     this.buildIsland();
     this.buildClouds();
     this.buildSeaLife();
@@ -142,7 +151,7 @@ export class CityScene {
     if (this.themeId === id) return;
     this.themeId = id;
     const th = this.theme = THEMES[id] || THEMES.town;
-    this.skies[id] ||= this.skyTexture(th.sky);
+    this.skies[id] ||= realmSky(th.sky,th.life);
     this.scene.background = this.skies[id];
     this.sun.position.set(...(id === 'town' ? [9,13,4] : [-6,12,8]));
     this.hemi.color.set(th.hemi[0]); this.hemi.groundColor.set(th.hemi[1]); this.hemi.intensity = th.hemi[2];
@@ -153,28 +162,35 @@ export class CityScene {
     this.inGarden = id === 'town';
     this.clouds.visible = !th.life && !this.inGarden;
     this.lake.mesh.visible = this.inGarden;
-    this.foreground.visible = this.life.group.visible = this.inGarden;
-    this.theta = this.thetaGoal = this.inGarden ? -0.235 : Math.PI / 4;
-    this.elevation = this.elevationGoal = this.inGarden ? 0.305 : 0.62;
+    this.foreground.visible = this.life.group.visible = this.spring.group.visible = this.inGarden;
+    this.theta = this.thetaGoal = this.inGarden ? TOWN_ANGLE : Math.PI / 4;
+    this.elevation = this.elevationGoal = this.inGarden ? TOWN_ELEVATION : 0.62;
     this.seaLife.visible = th.life;
   }
 
-  skyTexture(stops = THEMES.town.sky) {
-    const cv = document.createElement('canvas'); cv.width = 4; cv.height = 256;
-    const x = cv.getContext('2d');
-    const gr = x.createLinearGradient(0, 0, 0, 256);
-    gr.addColorStop(0, stops[0]); gr.addColorStop(0.55, stops[1]); gr.addColorStop(1, stops[2]);
-    x.fillStyle = gr; x.fillRect(0, 0, 4, 256);
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }
-
-  /* ------------------------------------------------------- island */
   buildIsland() {
     this.tileGeo = new RoundedBoxGeometry(0.97, 0.3, 0.97, 2, 0.07);
     this.bedGeo = new RoundedBoxGeometry(1, 0.2, 1, 1, 0.02);
     this.waterGeo = new THREE.BoxGeometry(1.0, 0.1, 1.0);
     this.waterMat = new THREE.MeshStandardMaterial({ color: '#3fb0f0', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.93, emissive: '#1e7fc0', emissiveIntensity: 0.18 });
+    // The town spring shares the lake clock but has a shallower bed.
+    this.stream = this.waterMat.clone();
+    this.stream.color.set(THEMES.town.water.color);
+    this.stream.emissive.set(THEMES.town.water.emissive);
+    this.stream.onBeforeCompile = shader => {
+      shader.uniforms.tick = this.lake.uniforms.time;
+      shader.vertexShader = 'varying vec2 channel;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n channel = (modelMatrix*vec4(position,1.)).xz;');
+      shader.fragmentShader = 'varying vec2 channel; uniform float tick;\n'+shader.fragmentShader.replace('#include <color_fragment>', `
+        #include <color_fragment>
+        float a = sin(21.*channel.x-1.6*tick+cos(13.*channel.y))+cos(24.*channel.y+tick);
+        float b = cos(37.*channel.y+sin(15.*channel.x-tick)+a);
+        float gleam = smoothstep(.72,.985,b)*smoothstep(.13,1.26,a);
+        diffuseColor.rgb *= vec3(.68,.82,.95)+a*.084;
+        diffuseColor.rgb += vec3(.73,.94,.96)*gleam;
+      `);
+    };
+    this.ghostGeo = new THREE.PlaneGeometry(0.9,0.9);
     this.ghostMat = new THREE.MeshBasicMaterial({ map: this.lockedTexture(), transparent: true, opacity: 0.85, depthWrite: false });
     this.meadow = new Map();
     this.landKey = null;
@@ -220,6 +236,7 @@ export class CityScene {
     this.ghostTiles = [];
     this.rising = [];
     const [x0, z0, x1, z1] = rect;
+    const water = [];
     const isNew = (x, z) => grew && oldRect && !(x >= oldRect[0] && x <= oldRect[2] && z >= oldRect[1] && z <= oldRect[3]);
     for (let x = x0; x <= x1; x++) {
       for (let z = z0; z <= z1; z++) {
@@ -227,9 +244,10 @@ export class CityScene {
         const c = cellCenter(x, z);
         const cell = new THREE.Group();
         if (t === 'W') {
+          water.push([x-x0,z-z0]);
           const bed = new THREE.Mesh(this.bedGeo, mat(this.theme.bed));
           bed.position.set(c.x, -0.42, c.z); bed.receiveShadow = true; cell.add(bed);
-          const w = new THREE.Mesh(this.waterGeo, this.waterMat);
+          const w = new THREE.Mesh(this.waterGeo, this.inGarden ? this.stream : this.waterMat);
           w.position.set(c.x, WATER_Y - 0.05, c.z); w.receiveShadow = true;
           w.userData = { kind: 'tile', x, z };
           cell.add(w); this.tileMeshes.push(w);
@@ -249,48 +267,32 @@ export class CityScene {
       }
     }
     // next expansion preview
-    for (const { x, z } of this.inGarden ? [] : nextLandCells(state)) {
+    for (const { x, z } of nextLandCells(state)) {
       const c = cellCenter(x, z);
-      const g = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), this.ghostMat);
+      const g = new THREE.Mesh(this.ghostGeo, this.ghostMat);
       g.rotation.x = -Math.PI / 2;
       g.position.set(c.x, -0.06, c.z);
       g.userData = { kind: 'tile', x, z, locked: true, phase: (x * 7 + z * 3) % 10 };
+      g.visible = false;
       this.tiles.add(g); this.ghostTiles.push(g);
     }
     // floating soil base sized to the open land
     const w = x1 - x0 + 1; const d = z1 - z0 + 1;
     const cx = (x0 + x1 + 1) / 2 - H; const cz = (z0 + z1 + 1) / 2 - H;
+    this.garden = this.inGarden ? buildGarden(w,d,water) : wildIsland(w,d,this.theme.life);
+    this.garden.position.set(cx,0,z0-H);
+    this.tiles.add(this.garden);
     if (this.inGarden) {
-      this.garden = buildGarden(w, d);
-      this.garden.position.set(cx, 0, z0 - H);
-      this.tiles.add(this.garden);
-      this.lake.uniforms.shore.value.set(cx, cz - 0.37, w / 2 + 2.34, d / 2 + 1.52);
-      this.fitView(true);
-      if (!oldRect || !grew) {
-        this.viewH = this.viewHGoal;
-        this.target.copy(this.targetGoal);
-        this.updateCamera();
-      }
-      return;
+      this.spring.place(this.garden);
+      this.lake.uniforms.shore.value.set(cx, cz, w / 2 + 0.6, d / 2 + 0.48);
     }
-    const slab = (bw, h, bd, y, color, r) => {
-      const ww = Math.max(0.6, bw); const dd = Math.max(0.6, bd);
-      const m = new THREE.Mesh(new RoundedBoxGeometry(ww, h, dd, 3, Math.min(r, ww / 2 - 0.01, dd / 2 - 0.01, h / 2 - 0.01)), mat(color));
-      m.position.set(cx, y, cz); m.receiveShadow = true; this.tiles.add(m);
-    };
-    const bc = this.theme.base;
-    slab(w + 0.2, 0.7, d + 0.2, -0.62, bc[0], 0.25);
-    slab(w - 0.6, 0.6, d - 0.6, -1.15, bc[1], 0.25);
-    if (w > 2 && d > 2) slab(w - 2.2, 0.5, d - 2.2, -1.55, bc[2], 0.22);
-    const rocks = Math.max(2, Math.round((w + d) / 4));
-    for (let i = 0; i < rocks; i++) {
-      const r = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22 + (i % 3) * 0.08, 0), mat(bc[3], { flatShading: true }));
-      const k = rocks === 1 ? 0.5 : i / (rocks - 1);
-      r.position.set(cx + (k - 0.5) * (w - 1) * 0.7, -1.7 - (i % 2) * 0.3 - (w > 2 ? 0.2 : 0), cz + ((i % 3) - 1) * (d - 1) * 0.2);
-      this.tiles.add(r);
-    }
-    for (const c of this.clouds.children) c.userData.r = Math.max(w, d) / 2 + 3.5 + (c.userData.ri || 0);
+    for (const c of this.clouds.children) c.userData.r = Math.max(w,d)/2 + 3.5 + c.userData.ri;
     this.fitView(true);
+    if (!oldRect || !grew) {
+      this.viewH = this.viewHGoal;
+      this.target.copy(this.targetGoal);
+      this.updateCamera();
+    }
   }
 
   refreshTiles(state) {
@@ -305,7 +307,7 @@ export class CityScene {
       const th = this.theme;
       const pal = terrain === 'S' ? (moist ? th.Sm : th.S) : (moist ? th.Gm : th.G);
       const shade = alt ? pal[0] : pal[1];
-      if (this.inGarden && !this.meadow.has(shade)) {
+      if (!this.meadow.has(shade)) {
         const turf = mat(shade).clone();
         turf.map = this.lake.uniforms.noiseMap.value.clone();
         turf.map.minFilter = THREE.LinearMipmapLinearFilter;
@@ -315,12 +317,12 @@ export class CityScene {
         turf.color.multiplyScalar(1.52);
         this.meadow.set(shade, turf);
       }
-      m.material = this.inGarden ? this.meadow.get(shade) : mat(shade);
+      m.material = this.meadow.get(shade);
     }
   }
 
   buildClouds() {
-    const cm = this.cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.45 });
+    const cm = this.cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.45, transparent:true, opacity:0.18, depthWrite:false });
     for (let i = 0; i < 5; i++) {
       const g = new THREE.Group();
       const n = 3 + (i % 3);
@@ -368,7 +370,7 @@ export class CityScene {
       const sig = `${b.def}|${b.x}|${b.z}|${b.rot || 0}`;
       const node = this.nodes.get(b.id);
       if (node && node.sig === sig) continue;
-      if (node) this.objects.remove(node.obj);
+      if (node) { releasePlant(node.obj); this.objects.remove(node.obj); }
       const obj = buildBuilding(b.def);
       const def = BUILDING_MAP[b.def];
       obj.position.copy(cellCenter(b.x, b.z, def.size));
@@ -393,7 +395,7 @@ export class CityScene {
         pos = tr.pos; ry = tr.ry;
         const node = this.nodes.get(p.id);
         if (!node || node.sig !== sig) {
-          if (node) this.objects.remove(node.obj);
+          if (node) { releasePlant(node.obj); this.objects.remove(node.obj); }
           const mesh = buildWallPlant(plantInfo(p), tr.w, tr.h);
           const obj = new THREE.Group(); obj.add(mesh);
           obj.position.copy(pos); obj.rotation.y = ry;
@@ -407,7 +409,7 @@ export class CityScene {
         sig += `|${p.x},${p.z}`;
         const node = this.nodes.get(p.id);
         if (!node || node.sig !== sig) {
-          if (node) this.objects.remove(node.obj);
+          if (node) { releasePlant(node.obj); this.objects.remove(node.obj); }
           const obj = buildPlant(plantInfo(p));
           obj.position.copy(pos);
           obj.rotation.y = (parseInt(p.id.slice(1), 10) * 1.7) % (Math.PI * 2);
@@ -419,17 +421,28 @@ export class CityScene {
       const st = plantStatus(state, p, now);
       if (st.warn) {
         const s = warnSprite(st.urgent);
-        const top = p.wall ? pos.clone().add(new THREE.Vector3(0, 0.45, 0)) : pos.clone().add(new THREE.Vector3(0, sp.size === 2 ? 1.8 : 0.95, 0));
+        const top = pos.clone();
+        top.y = new THREE.Box3().setFromObject(this.nodes.get(p.id).obj).max.y + 0.2;
         s.position.copy(top);
         s.userData = { base: top.y, urgent: st.urgent };
         this.markers.add(s);
       }
     }
     for (const [id, node] of this.nodes) {
-      if (!seen.has(id)) { this.objects.remove(node.obj); this.nodes.delete(id); }
+      if (!seen.has(id)) { releasePlant(node.obj); this.objects.remove(node.obj); this.nodes.delete(id); }
     }
     this.lake.dirty = this.renderer.shadowMap.needsUpdate = true;
     this.collectAnimated();
+    // Transparent panes, water and spinning parts stay live. Everything
+    // else can share the terrain's depth and colour buffers while at rest.
+    this.still = new Set();
+    const live = new Set(this.animated);
+    for (const obj of [...this.objects.children, ...this.tiles.children]) {
+      if (obj===this.garden || obj.userData.locked) continue;
+      let fixed = true;
+      obj.traverse(o=>{ if (live.has(o) || o.material?.transparent) fixed=false; });
+      if (fixed) this.still.add(obj);
+    }
     if (this.selection) this.select(this.selection.id);
   }
 
@@ -462,26 +475,11 @@ export class CityScene {
     if (!this.aspect) return;
     const [x0, z0, x1, z1] = this.rect || [0, 0, GRID - 1, GRID - 1];
     const w = x1 - x0 + 1; const d = z1 - z0 + 1;
-    if (this.inGarden) {
-      const wide = Math.max(w, d);
-      const span = wide + 6.95 + 0.19 * (wide - 3);
-      const vh = Math.max(span / this.aspect, 10.23 + (d - 3) * 0.63);
-      this.viewHGoal = vh;
-      if (recenter) {
-        this.targetGoal.set((x0 + x1 + 1) / 2 - H, 1.28, (z0 + z1 + 1) / 2 - H - 0.37);
-        this.zoomGoal = 1;
-      }
-      return;
-    }
-    const span = (w + d) * 0.7071 + 1.8; // isometric screen width of the land + margin
-    let vh = this.aspect < 0.8 ? span / this.aspect * (w + d > 10 ? 0.78 : 0.95) : Math.max(span / this.aspect, (w + d) * 0.45 + 3.5);
-    vh = Math.max(vh, 7);
-    this.viewHGoal = vh;
+    const span = (w+d)*0.713;
+    // Include the margins, even on a fully expanded phone-sized island.
+    this.viewHGoal = Math.max((span+(this.inGarden?1.48:1.99))/this.aspect,6.73+(w+d-5)*0.51);
     if (recenter) {
-      const c = new THREE.Vector3((x0 + x1 + 1) / 2 - H, 0, (z0 + z1 + 1) / 2 - H);
-      // push the land a little below the HUD card at the top of the screen
-      c.add(new THREE.Vector3(-Math.sin(this.thetaGoal), 0, -Math.cos(this.thetaGoal)).multiplyScalar(vh * 0.05));
-      this.targetGoal.copy(c);
+      this.targetGoal.set((x0+x1+1)/2-H,-0.246,(z0+z1+1)/2-H);
       this.zoomGoal = 1;
     }
   }
@@ -511,13 +509,13 @@ export class CityScene {
     this.thetaGoal = wall ? -0.52 : 0;
     this.elevationGoal = wall ? 0.54 : 1.12;
     this.targetGoal.set((x0 + x1 + 1) / 2 - H, 0.25, (z0 + z1 + 1) / 2 - H);
-    this.zoomGoal = THREE.MathUtils.clamp(this.viewHGoal / Math.max((w + 1.35) / this.aspect, d * 1.35 + 1.4), 0.7, 3.2);
+    this.zoomGoal = THREE.MathUtils.clamp(this.viewHGoal / Math.max((w + 2.24) / this.aspect, d * 1.35 + 1.4), 0.7, 3.2);
   }
 
   home() {
     this.plan = false;
-    this.thetaGoal = this.inGarden ? -0.235 : Math.PI / 4;
-    this.elevationGoal = this.inGarden ? 0.305 : 0.62;
+    this.thetaGoal = this.inGarden ? TOWN_ANGLE : Math.PI / 4;
+    this.elevationGoal = this.inGarden ? TOWN_ELEVATION : 0.62;
     this.fitView(true);
   }
 
@@ -531,7 +529,7 @@ export class CityScene {
     el.addEventListener('pointerdown', (e) => {
       el.setPointerCapture?.(e.pointerId);
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.size === 1) { start = { x: e.clientX, y: e.clientY, t: performance.now() }; moved = false; }
+      if (pts.size === 1) { start = { x: e.clientX, y: e.clientY, t: e.timeStamp }; moved = false; }
       if (pts.size === 2) {
         const [a, b] = [...pts.values()];
         pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), zoom: this.zoomGoal, ang: Math.atan2(b.y - a.y, b.x - a.x), theta: this.thetaGoal };
@@ -566,9 +564,9 @@ export class CityScene {
       if (pts.size < 2 && pinch) {
         pinch = null;
         // snap rotation to the nearest quarter for a tidy isometric view
-        if (!this.inGarden) this.thetaGoal = Math.round((this.thetaGoal - Math.PI / 4) / (Math.PI / 2)) * (Math.PI / 2) + Math.PI / 4;
+        if (!this.inGarden && !this.plan) this.thetaGoal = Math.round((this.thetaGoal - Math.PI / 4) / (Math.PI / 2)) * (Math.PI / 2) + Math.PI / 4;
       }
-      if (pts.size === 0 && start && !moved && performance.now() - start.t < 600 && e.type === 'pointerup') {
+      if (pts.size === 0 && start && !moved && e.timeStamp - start.t < 600 && e.type === 'pointerup') {
         const pick = this.pick(e.clientX, e.clientY);
         if (pick && this.onTap) this.onTap(pick);
       }
@@ -597,7 +595,12 @@ export class CityScene {
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    const hits = ray.intersectObjects([this.objects, this.tiles, this.overlay, ...(this.inGarden ? [this.lake.mesh] : [])], true);
+    const targets = [this.objects,this.tiles,this.overlay];
+    if (this.inGarden) {
+      targets.push(this.lake.mesh,this.spring.wheel,this.spring.fall);
+      if (!this.plan) targets.push(this.spring.drop);
+    }
+    const hits = ray.intersectObjects(targets,true);
     // A decorative branch must never swallow a placement in the overhead view.
     if (this.plan) {
       const playable = hits.findIndex(hit => {
@@ -614,14 +617,14 @@ export class CityScene {
     for (const h of hits) {
       let o = h.object;
       while (o && !o.userData.kind && o.parent) o = o.parent;
-      if (!o || !o.userData.kind) continue;
+      if (!o || !o.userData.kind || !o.visible) continue;
       const cell = { x: Math.floor(h.point.x + H), z: Math.floor(h.point.z + H) };
       const res = { kind: o.userData.kind, id: o.userData.id, cell, point: h.point };
       if (!this.reducedMotion && res.kind === 'lake') {
         this.lake.disturb(h.point);
         this.life.attract(h.point);
       }
-      if (!this.reducedMotion && (res.kind === 'canopy' || res.kind === 'shore')) this.life.scatter(h.point);
+      if (this.inGarden && !this.reducedMotion && (res.kind === 'canopy' || res.kind === 'shore')) this.life.scatter(h.point);
       if (o.userData.kind === 'tile') { res.cell = { x: o.userData.x, z: o.userData.z }; res.locked = !!o.userData.locked; }
       if (o.userData.kind === 'wallslot') { res.kind = 'wall'; res.wall = o.userData.wall; return res; }
       if (o.userData.kind === 'cellmark') { res.kind = 'tile'; res.mark = true; res.cell = { x: o.userData.x, z: o.userData.z }; return res; }
@@ -646,7 +649,7 @@ export class CityScene {
   /* --------------------------------------------- overlays & ghost */
   clearOverlay() {
     this.overlay.clear();
-    if (this.ghost) { this.world.remove(this.ghost); this.ghost = null; }
+    this.setGhost(null);
   }
 
   spotTexture() {
@@ -693,7 +696,12 @@ export class CityScene {
 
   // spec: {type:'building', def} | {type:'plant', plant} | {type:'seed'}
   setGhost(spec, spot, valid) {
-    if (this.ghost) { this.world.remove(this.ghost); this.ghost = null; }
+    if (this.ghost) {
+      releasePlant(this.ghost);
+      this.ghost.traverse(o=>{ if (o.isMesh) o.material.dispose(); });
+      this.world.remove(this.ghost);
+      this.ghost = null;
+    }
     if (!spec || !spot) return;
     let obj; let size = 1;
     if (spec.type === 'building') { obj = buildBuilding(spec.def); size = BUILDING_MAP[spec.def].size; obj.rotation.y = (spec.rot || 0) * Math.PI / 2; }
@@ -750,13 +758,15 @@ export class CityScene {
   /* --------------------------------------------------------- FX */
   rain(intensity = 1) {
     if (this.reducedMotion) return;
+    const [x0,z0,x1,z1] = this.rect;
+    if (this.inGarden) this.spring.boost = 1.88;
     const n = Math.round(50 * intensity);
     const g = new THREE.SphereGeometry(0.05, 8, 6);
     const m = new THREE.MeshStandardMaterial({ color: '#6cc6ff', transparent: true, opacity: 0.85, roughness: 0.1 });
     for (let i = 0; i < n; i++) {
       const d = new THREE.Mesh(g, m);
       d.scale.set(1, 2.2, 1);
-      d.position.set((Math.random() - 0.5) * GRID, 4 + Math.random() * 5, (Math.random() - 0.5) * GRID);
+      d.position.set(x0-H+Math.random()*(x1-x0+1), 2.8+Math.random()*5, z0-H+Math.random()*(z1-z0+1));
       this.fx.add(d);
       this.particles.push({ obj: d, vy: -6 - Math.random() * 3, type: 'drop' });
     }
@@ -824,17 +834,20 @@ export class CityScene {
     if (this.inGarden) {
       this.lake.uniforms.time.value = t;
       this.life.update(t, this.lake);
+      this.spring.update(t,this.reducedMotion ? 0 : dt,this);
       this.foreground.visible = !this.plan;
-      if (this.lake.dirty) {
-        this.lake.reflect(this);
-        this.cache.bake(this);
-      }
+    }
+    const stationary = !this.plan && !this.bounces.length && !this.rising.length;
+    if (this.lake.dirty || stationary !== this.cache.stationary) {
+      if (this.inGarden) this.lake.reflect(this);
+      this.lake.dirty = false;
+      this.cache.bake(this,stationary);
     }
 
     this.waterMat.emissiveIntensity = 0.16 + Math.sin(t * 1.5) * 0.05;
     for (const o of this.animated) {
       const u = o.userData;
-      if (u.spin) o.rotation.z += dt * u.spin;
+      if (u.spin && !this.reducedMotion) o.rotation.z += dt * u.spin;
       if (u.orbit) { const a = t * u.orbit.speed + u.orbit.phase; o.position.set(Math.cos(a) * u.orbit.r, u.orbit.y + Math.sin(t * 6 + u.orbit.phase) * 0.04, Math.sin(a) * u.orbit.r); o.rotation.y = -a; }
       if (u.bob) o.scale.y = 1.8 * 0.08 * (1 + Math.sin(t * 6) * 0.15);
       if (u.drip) { const k = (t * 0.8 + u.drip.phase) % 1; o.position.set(Math.cos(u.drip.a) * (0.32 + k * 0.25), 0.62 - k * k * 0.45, Math.sin(u.drip.a) * (0.32 + k * 0.25)); }
@@ -858,7 +871,10 @@ export class CityScene {
       if (k >= 1) this.lake.dirty = this.renderer.shadowMap.needsUpdate = true;
       if (k >= 1) { r.obj.position.y = 0; r.obj.scale.setScalar(1); this.rising.splice(i, 1); }
     }
-    for (const g of this.ghostTiles) g.position.y = -0.06 + Math.sin(t * 1.6 + g.userData.phase) * 0.04;
+    for (const g of this.ghostTiles) {
+      g.visible = this.plan;
+      g.position.y = (this.inGarden ? 0.04 : -0.06) + Math.sin(t * 1.6 + g.userData.phase) * 0.04;
+    }
     for (const s of this.markers.children) {
       s.position.y = s.userData.base + Math.abs(Math.sin(t * (s.userData.urgent ? 6 : 3.5))) * 0.12;
     }
@@ -910,13 +926,13 @@ export class CityScene {
   }
 
   render() {
-    if (this.inGarden) {
-      this.cache.quad.visible = true;
-      this.garden.visible = false;
-    }
-    this.renderer.render(this.scene, this.camera);
+    this.cache.quad.visible = true;
+    this.garden.visible = false;
+    if (this.cache.stationary) for (const obj of this.still) obj.visible = false;
+    this.renderer.render(this.scene,this.camera);
     this.cache.quad.visible = false;
-    if (this.garden) this.garden.visible = true;
+    this.garden.visible = true;
+    if (this.cache.stationary) for (const obj of this.still) obj.visible = true;
   }
 
   // Returns a PNG data URL of the current city (without editing overlays).
@@ -933,17 +949,25 @@ export class CityScene {
 /* ------------------------------------------------------- thumbnails */
 let thumbR = null; let thumbScene = null; let thumbCam = null;
 const thumbCache = new Map();
-export function thumbnail(kind, id) {
-  const key = kind + ':' + id;
+export function thumbnail(kind, id, growth) {
+  const key = [kind,id,growth].join(':');
   if (thumbCache.has(key)) return thumbCache.get(key);
   if (!thumbR) {
     thumbR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    thumbR.setSize(180, 180, false);
+    thumbR.setSize(204,204,false);
+    thumbR.shadowMap.enabled = true;
+    thumbR.shadowMap.type = THREE.PCFSoftShadowMap;
     thumbR.outputColorSpace = THREE.SRGBColorSpace;
     thumbR.toneMapping = THREE.ACESFilmicToneMapping;
     thumbScene = new THREE.Scene();
     thumbScene.add(new THREE.HemisphereLight('#ffffff', '#ffe6cc', 1.6));
-    const d = new THREE.DirectionalLight('#fff4e0', 1.6); d.position.set(-3, 6, 5); thumbScene.add(d);
+    const d = new THREE.DirectionalLight('#fff4df', 2.38);
+    d.position.set(5,7,3);
+    d.castShadow = true;
+    Object.assign(d.shadow.camera,{left:-2,right:2,top:2,bottom:-2,near:1,far:19});
+    d.shadow.bias = -0.0004;
+    d.shadow.normalBias = 0.006;
+    thumbScene.add(d);
     thumbCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   }
   const g = new THREE.Group();
@@ -951,7 +975,7 @@ export function thumbnail(kind, id) {
     const def = BUILDING_MAP[id];
     const th = THEMES[def.realm || 'town'];
     const base = new THREE.Mesh(new RoundedBoxGeometry(def.size + 0.1, 0.12, def.size + 0.1, 2, 0.05), mat(def.placeOn === 'river' || def.pond ? th.water.color : def.realm === 'sea' ? th.S[0] : th.G[0]));
-    base.position.y = -0.06; g.add(base);
+    base.position.y = def.pond ? -0.157 : -0.06; base.receiveShadow = true; g.add(base);
     g.add(buildBuilding(id));
   } else if (kind === 'seed') {
     const bag = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 12), mat('#e0b07a')); bag.scale.set(1, 1.15, 0.8); bag.position.y = 0.4; g.add(bag);
@@ -960,8 +984,9 @@ export function thumbnail(kind, id) {
     const tag = new THREE.Mesh(new THREE.CircleGeometry(0.16, 16), mat('#ffffff')); tag.position.set(0, 0.45, 0.33); g.add(tag);
   } else {
     const sp = PLANT_MAP[id];
-    const stage = sp.bloom ? 'bloom' : sp.fruit ? 'fruit' : 'mature';
-    const info = { species: id, stage, leaves: 10, perfectDays: 0, seed: 'thumb' + id };
+    const stage = growth || (sp.fruit && !['lotus','dandelion','sunflower'].includes(id) ? 'fruit' : sp.bloom ? 'bloom' : 'mature');
+    const leaves = {sprout:1, young:4, mature:10, bloom:12, fruit:12, dead:0}[stage];
+    const info = { species:id, stage, leaves, perfectDays:0, seed:'thumb'+id };
     if (sp.kind === 'wall') {
       const wall = new THREE.Mesh(new RoundedBoxGeometry(0.9, 0.9, 0.3, 2, 0.04), mat({ town: '#fff1d6', forest: '#e0d7bb', sea: '#f5fbff' }[sp.realm || 'town']));
       wall.position.y = 0.45; g.add(wall);
@@ -975,7 +1000,7 @@ export function thumbnail(kind, id) {
           : sp.realm === 'town' && h.includes('dry') ? '#c9d98a'
             : h.includes('shore') ? th.Gm[0] : th.G[0];
       const base = new THREE.Mesh(new RoundedBoxGeometry(sp.size + 0.1, 0.12, sp.size + 0.1, 2, 0.05), mat(col));
-      base.position.y = -0.06; g.add(base);
+      base.position.y = -0.06; base.receiveShadow = true; g.add(base);
       g.add(buildPlant(info));
     }
   }
@@ -983,7 +1008,7 @@ export function thumbnail(kind, id) {
   const box = new THREE.Box3().setFromObject(g);
   const c = box.getCenter(new THREE.Vector3());
   const s = box.getSize(new THREE.Vector3());
-  const r = Math.max(s.x, s.y, s.z) * 0.62;
+  const r = Math.max((s.x+s.z)*0.371, s.y*0.484+(s.x+s.z)*0.145);
   Object.assign(thumbCam, { left: -r, right: r, top: r, bottom: -r });
   thumbCam.updateProjectionMatrix();
   thumbCam.position.set(c.x + 10, c.y + 7, c.z + 10);
@@ -991,6 +1016,7 @@ export function thumbnail(kind, id) {
   thumbR.render(thumbScene, thumbCam);
   const url = thumbR.domElement.toDataURL('image/png');
   thumbScene.remove(g);
+  releasePlant(g);
   thumbCache.set(key, url);
   return url;
 }

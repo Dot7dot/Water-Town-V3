@@ -1,124 +1,150 @@
 import { Batch, v, polar, tau, tint } from './geometry.js';
 
-const lacquer = 0xa33721, timber = 0x53241d, gold = 0xf5b556, tile = 0x263646;
-const lerp = (a, b, t) => a.clone().lerp(b, t);
-const lift = (p, h) => p.clone().add(v(0, h, 0));
+const oak = 0x84442b, walnut = 0x532e24, honey = 0xc17a43;
+const plaster = 0xffeac2, butter = 0xfff3ce, blue = 0x227784, gold = 0xffbd45;
 
-function lantern(b, p, scale) {
-  const at = h => lift(p, h * scale);
-  b.tube([p, at(-0.44)], 0.008 * scale, gold);
-  b.oval(at(-0.215), 0.107 * scale, 0.14 * scale, 0.107 * scale, 0xff3918, 12);
-  for (const h of [-0.08, -0.35]) b.tube([at(h + 0.014), at(h - 0.014)], 0.051 * scale, gold, 10);
-  b.tube([at(-0.39), at(-0.49)], 0.018 * scale, 0xf24114);
+// Build each face in its own local coordinates. Keep the old 0.36 wall
+// offset and 0.55 height so stored climbing plants still attach correctly.
+function facade(b, side) {
+  const a = side * tau / 4;
+  const at = (x,y,z = 0) => polar(0.36+z, a, y).add(polar(x,a+tau/4));
+  const block = (x,y,z,w,h,d,c) => b.box(at(x,y,z),w,h,d,c,a);
+  block(0,0.52,0,0.76,0.056,0.04,oak);
+  block(-0.35,0.29,-0.01,0.047,0.49,0.047,oak);
+  for (let i=-3;i<=3;i++) {
+    block(i*0.105,0.057,0,0.099,0.086,0.045,i%2 ? 0xb1846a : 0xc79c75);
+    block(i*0.105,0.507,0.047,0.031,0.049,0.103,honey);
+  }
+  if (!side) {
+    // Arched planked door, brass hardware, doorstep and a pair of sconces.
+    block(0,0.18,0.008,0.285,0.31,0.033,walnut);
+    for (let i=-3;i<=3;i++) {
+      const h = Math.sqrt(0.013-(i*0.031)**2) + 0.26;
+      block(i*0.031,0.043+h/2,0.022,0.03,h,0.022,i%2 ? 0x2c9594 : blue);
+    }
+    const arc = Array.from({length:17}, (_,i)=> at(Math.cos(i*Math.PI/16)*0.125,0.315+Math.sin(i*Math.PI/16)*0.125,0.029));
+    b.tube([at(0.125,0.036,0.029),...arc,at(-0.125,0.036,0.029)],0.021,oak,8);
+    b.oval(at(0,0.322,0.038),0.056,0.056,0.009,gold,14);
+    b.oval(at(0,0.322,0.045),0.044,0.044,0.008,0x8de0e6,14);
+    b.oval(at(0.071,0.176,0.06),0.016,0.016,0.019,gold);
+    for (const s of [-1,1]) {
+      block(s*0.227,0.316,0.031,0.055,0.093,0.057,0xffbc3c);
+      for (const y of [0.265,0.367]) block(s*0.227,y,0.031,0.069,0.017,0.073,walnut);
+    }
+    block(0,0.029,0.052,0.34,0.058,0.151,0xd9bc92);
+  } else {
+    block(0,0.31,0.009,0.296,0.27,0.031,walnut);
+    block(0,0.31,0.019,0.257,0.225,0.02,0x67acbc);
+    for (const s of [-1,1]) {
+      block(s*0.068,0.365,0.029,0.108,0.085,0.005,0xffca77);
+      block(s*0.21,0.314,0.01,0.107,0.254,0.028,blue);
+      for (let i=-3;i<=3;i++) block(s*0.21,0.315+i*0.031,0.026,0.085,0.014,0.014,0x4caea4);
+    }
+    block(0,0.31,0.034,0.014,0.239,0.02,butter);
+    block(0,0.31,0.034,0.269,0.014,0.02,butter);
+    block(0,0.176,0.04,0.36,0.036,0.102,honey);
+    for (let i=-4;i<=4;i++) {
+      b.oval(at(i*0.036,0.213,0.07),0.032,0.034,0.033,i%2 ? 0x519439 : 0x739d26,6);
+      b.oval(at(i*0.036,0.247+0.012*Math.sin(i*2),0.074),0.023,0.021,0.023,i%3 ? 0xf94a30 : gold,6);
+    }
+  }
 }
 
-// Each bay is a curved patch. The radial tile rolls, timber soffits and
-// swept ridge ends follow the same profile so they meet even when enlarged.
-function canopy(b) {
-  for (let side = 0; side < 6; side++) {
-    const a = side * tau / 6;
-    const left = polar(1.44, a - tau / 12), right = polar(1.44, a + tau / 12);
-    const roof = (u, t) => {
-      const p = lerp(left, right, u).multiplyScalar(0.045 + t * 0.955);
-      const corner = Math.pow(Math.abs(u * 2 - 1), 3);
-      p.y = 1.28 + 0.94 * Math.pow(Math.max(0, 1 - t), 2.75) + 0.055 * (1 - t) + 0.31 * corner * t ** 3;
-      return p;
-    };
-    const edge = (h, t) => Array.from({ length: 25 }, (_, i) => lift(roof(i / 24, t), h));
-    b.grid(48, 17, roof, (u, t) => tint(tile, 0.74 + 0.23 * Math.cos(u * tau * 16) + t * 0.2));
-    b.grid(24, 5, (u, t) => lift(roof(u, t), -0.065), timber);
-    for (const [h, r, c] of [[-0.05, 0.042, timber], [-0.03, 0.012, gold], [0, 0.026, tile]]) {
-      b.tube(edge(h, 1.002), r, c);
+// Overlapping pantiles follow the four slopes of the original coral hip roof.
+export function tiledRoof(b,edge,base,height,clay,ridge) {
+  for (let j=0;j<4;j++) {
+    const a = j*tau/4;
+    const point = (u,t,y = 0) => polar(edge*t,a,base+height*(1-t)+0.042*(t*t-t)+y)
+      .add(polar(edge*t*(u*2-1),a+tau/4));
+    b.grid(1,4,(u,t)=>point(u,t),tint(clay,0.38));
+    b.box(polar(edge-0.041,a,base-0.011),2*edge-0.059,0.041,0.068,walnut,a);
+    b.box(polar(edge-0.005,a,base-0.002),2*edge-0.005,0.033,0.022,tint(clay,0.77),a);
+    for (let row=0;row<8;row++) {
+      const n = row*2+2;
+      for (let i=0;i<n;i++) {
+        const c = tint(clay,0.91+0.18*Math.sin(31*row+7*i+j));
+        b.grid(5,2,(u,t)=>point((u+i)/n,(row+t*1.035)/8,0.004+0.009*Math.sin(Math.PI*u)+0.009*t),
+          (u,t)=>tint(c,0.86+0.21*t));
+      }
     }
-    for (let i = 0; i < 16; i++) {
-      const u = i / 16;
-      const roll = Array.from({ length: 13 }, (_, k) => lift(roof(u, k / 12), 0.003));
-      b.tube(roll, t => 0.006 + 0.012 * t, 0x445462, 5);
-      b.oval(roof(u, 1.01), 0.022, 0.022, 0.022, 0x65747b, 5);
-      b.tube([lift(roof(u, 0.58), -0.068), lift(roof(u, 0.99), -0.068)], 0.019, lacquer, 5);
-    }
-    const ridge = Array.from({ length: 19 }, (_, i) => lift(roof(0, i / 18), 0.045));
-    const tip = ridge.at(-1).clone().add(polar(0.11, a - tau / 12, 0.19));
-    ridge.push(lerp(ridge.at(-1), tip, 0.45), tip);
-    b.tube(ridge, t => 0.052 * (1 - t ** 20), 0x172737, 8);
-    b.tube(ridge.map(p => lift(p, 0.046)), 0.012, 0x78828a);
-    b.oval(lift(ridge[18], 0.06), 0.034, 0.042, 0.034, gold);
-    lantern(b, lift(roof(0, 0.86), -0.1), 0.94);
+    b.tube(Array.from({length:9},(_,i)=>point(0,i/8,0.025)),0.023,ridge,9);
   }
-  b.tube([v(0, 2.22, 0), v(0, 2.69, 0)], t => 0.055 * (1 - t), 0x372b24, 10);
-  for (const [y, r, c] of [[2.24, 0.13, tile], [2.31, 0.085, gold], [2.42, 0.062, 0xd89030], [2.51, 0.033, gold]]) {
-    b.oval(v(0, y, 0), r, r * 0.92, r, c, 12);
-  }
+  b.oval(v(0,base+height+0.027,0),0.037,0.04,0.037,ridge);
 }
 
-export function pavilion() {
-  const b = new Batch();
-  for (const [r, y, h, c] of [[1.03, -0.13, 0.17, 0x999286], [1.05, -0.045, 0.06, 0xd4c7ae], [0.97, 0, 0.055, timber]]) {
-    // Hexagonal stone plinth with an inlaid wooden floor.
-    for (let j = 0; j < 6; j++) {
-      const a = (j - 0.5) * tau / 6;
-      const l = polar(r, a, y), rgt = polar(r, a + tau / 6, y);
-      b.grid(1, 1, (u, t) => lift(lerp(l, rgt, u), -h * t), c);
-      b.grid(1, 1, (u, t) => lerp(lerp(l, rgt, u), v(0, y, 0), t), c);
-    }
+function roof(b) {
+  tiledRoof(b,0.479,0.558,0.46,0xed6041,0xff8a54);
+  // Gabled dormer with a round loft light.
+  b.box(v(0,0.738,0.275),0.241,0.184,0.166,plaster);
+  for (const s of [-1,1]) {
+    b.grid(1,1,(u,t)=>v(s*0.13*u,0.83+0.117*(1-u)*t,0.358),plaster);
+    b.grid(1,1,(u,t)=>v(s*0.17*u,0.963-u*0.153,0.06+t*0.332),0xa53723);
+    b.tube([v(0,0.95,0.39),v(s*0.17,0.794,0.39)],0.019,butter);
   }
-  for (let i = 0; i < 6; i++) {
-    const a = i * tau / 6;
-    const column = polar(0.84, a - tau / 12);
-    const point = (x, y, z = 0) => polar(0.727 + z, a, y).add(polar(x, a + tau / 4));
-    const bar = (x, y, w, h, d, c, z) => b.box(point(x, y, z), w, h, d, c, a);
-    b.tube([column, lift(column, 1.28)], 0.055, lacquer, 12);
-    for (const [h, r, c] of [[0, 0.082, 0xc4b69e], [0.06, 0.069, timber], [1.01, 0.067, gold], [1.08, 0.085, timber]]) {
-      b.tube([lift(column, h), lift(column, h + 0.046)], r, c, 10);
-    }
-    for (let j = 0; j < 3; j++) {
-      const y = 1.09 + j * 0.065;
-      b.box(lift(column, y), 0.19 + j * 0.12, 0.068, 0.14, j === 1 ? gold : lacquer, a - tau / 12);
-      b.box(lift(column, y), 0.14, 0.068, 0.22 + j * 0.135, timber, a - tau / 12);
-    }
-    bar(0, 1.17, 0.84, 0.14, 0.1, 0x205350);
-    for (const y of [1.096, 1.23]) bar(0, y, 0.86, 0.028, 0.12, gold);
-    for (let j = -4; j <= 4; j++) bar(j * 0.07, 1.16, 0.022, 0.078, 0.11, 0xd99d4d);
-    for (const sign of [-1, 1]) {
-      b.tube([point(sign * 0.4, 0.84), point(sign * 0.33, 1.015), point(sign * 0.155, 1.1)], 0.028, lacquer);
-    }
-    if (i === 0 || i === 1) continue;
-    bar(0, 0.171, 0.85, 0.052, 0.16, timber, -0.05);
-    bar(0, 0.335, 0.85, 0.042, 0.064, lacquer);
-    bar(0, 0.355, 0.85, 0.012, 0.068, 0xe58c42);
-    for (let j = -3; j <= 3; j++) bar(j * 0.095, 0.2, 0.024, 0.28, 0.025, lacquer);
+  b.oval(v(0,0.786,0.36),0.082,0.082,0.011,oak,16);
+  b.oval(v(0,0.786,0.369),0.064,0.064,0.009,0xffc353,16);
+  b.box(v(0,0.786,0.377),0.133,0.01,0.01,butter);
+  b.box(v(0,0.786,0.377),0.01,0.133,0.01,butter);
+  for (let i=0;i<7;i++) {
+    b.box(v(0.218,0.751+i*0.046,-0.16),0.114,0.048,0.115,i%2 ? 0xb45733 : 0xd47242);
   }
-  canopy(b);
-  const mesh = b.mesh();
-  mesh.userData.kind = 'pavilion';
-  return mesh;
+  b.box(v(0.218,1.06,-0.16),0.156,0.041,0.158,0xffdfad);
+  b.box(v(0.218,1.084,-0.16),0.092,0.013,0.092,walnut);
 }
 
 let house;
 export function cottage() {
-  if (house) return house.clone();
-  const b = new Batch();
-  b.box(v(0, 0.275, 0), 0.712, 0.55, 0.712, 0xffedce);
-  b.box(v(0, 0.048, 0), 0.82, 0.096, 0.82, 0x817469);
-  for (let j = 0; j < 4; j++) {
-    const a = j * tau / 4;
-    const at = (x, y, z) => polar(z, a, y).add(polar(x, a + tau / 4));
-    b.box(at(0.34, 0.3, 0.34), 0.055, 0.53, 0.055, timber, a);
-    b.box(at(0, 0.51, 0.36), 0.78, 0.045, 0.035, timber, a);
-    b.box(at(0, 0.3, 0.36), 0.38, j ? 0.24 : 0.43, 0.017, timber, a);
-    b.box(at(0, 0.32, 0.37), 0.33, 0.16, 0.01, 0xffb144, a);
-    for (let i = -2; i <= 2; i++) b.box(at(i * 0.067, 0.32, 0.38), 0.014, 0.19, 0.014, timber, a);
-    if (j % 2) continue;
-    const roof = (u, t) => at(u - 0.5, 0.52 + 0.32 * (1 - t) ** 1.55 + 0.075 * (2 * u - 1) ** 6, t * 0.49);
-    b.grid(24, 8, roof, tile);
-    for (let i = 0; i <= 18; i++) {
-      b.tube(Array.from({ length: 7 }, (_, k) => roof(i / 18, k / 6)), i % 18 ? 0.012 : 0.026, 0x475563);
-    }
-    b.grid(8, 1, (u, t) => at(0.355, 0.51 + 0.3 * (1 - u) ** 1.55 * t, u * 0.39), 0xebe1ca);
-    b.grid(8, 1, (u, t) => at(-0.355, 0.51 + 0.3 * (1 - u) ** 1.55 * t, u * 0.39), 0xebe1ca);
-    b.tube(Array.from({ length: 19 }, (_, k) => roof(k / 18, 0)), 0.031, tile);
-    lantern(b, at(0.32, 0.52, 0.43), 0.46);
+  if (!house) {
+    const b = new Batch();
+    b.box(v(0,0.275,0),0.72,0.55,0.72,plaster);
+    b.box(v(0,0.026,0),0.786,0.052,0.786,0x9e8261);
+    for (let i=0;i<4;i++) facade(b,i);
+    roof(b);
+    house = b.mesh();
   }
-  house = b.mesh();
-  return house;
+  return house.clone();
+}
+
+// The mill sits outside the plot. Its bearings, braces and spillway are
+// static. The rims, spokes and individual wooden scoops turn as one mesh.
+export function millFrame(b, p, buried) {
+  const at = (x,y,z) => p.clone().add(v(x,y,z));
+  for (const s of [-1,1]) {
+    b.box(at(-0.19,0,0.214*s),0.516,0.083,0.063,walnut);
+    b.tube([at(-0.41,-0.32,0.214*s),at(0,0,0.214*s)],0.031,honey,5);
+    b.oval(at(0,0,0.249*s),0.043,0.043,0.023,gold);
+    b.box(at(-0.185,0.422,0.18*s),0.51,0.13,0.056,honey);
+    b.box(at(-0.185,0.487,0.18*s),0.516,0.019,0.063,0xf3c481);
+  }
+  b.box(at(-0.185,0.37,0),0.51,0.051,0.37,walnut);
+  if (buried) {
+    b.box(at(-0.28,0.445,0),0.19,0.232,0.45,walnut);
+    b.box(at(-0.174,0.445,0),0.03,0.137,0.283,0x264850);
+  }
+}
+
+export function millWheel() {
+  const b = new Batch();
+  const at = (r,a,z) => v(Math.cos(a)*r,Math.sin(a)*r,z);
+  b.tube([v(0,0,-0.238),v(0,0,0.238)],0.061,walnut,12);
+  for (const s of [-1,1]) {
+    const z = s*0.14;
+    for (const [r,depth,c] of [[0.286,0.032,oak],[0.317,0.014,honey],[0.27,0.013,0xf4b153]]) {
+      b.tube(Array.from({length:49},(_,i)=>at(r,i*tau/48,z)),depth,c,6);
+    }
+    for (let i=0;i<10;i++) {
+      const a = i*tau/10;
+      b.tube([at(0.04,a,z),at(0.292,a,z)],0.024,honey,5);
+      b.oval(at(0.286,a,z+0.032*s),0.018,0.018,0.016,gold,6);
+    }
+  }
+  for (let i=0;i<16;i++) {
+    const a = i*tau/16;
+    const lip = (u,t) => at(0.283+0.093*u,a-0.113*u,0.31*(t-0.5));
+    b.grid(1,1,lip,i%2 ? honey : 0xa3512f);
+    b.tube([lip(1,0),lip(1,1)],0.013,0xf8c87d,5);
+  }
+  const wheel = b.mesh();
+  wheel.castShadow = false;
+  return wheel;
 }

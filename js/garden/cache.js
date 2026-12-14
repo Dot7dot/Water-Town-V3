@@ -56,7 +56,8 @@ export class GardenCache {
     this.quad.visible = false;
   }
 
-  bake({ renderer, scene, camera, world, tiles, garden, rect, plan, theta, elevation }) {
+  bake({ renderer, scene, camera, world, tiles, objects, still, garden, rect, plan, theta, elevation }, stationary) {
+    this.stationary = stationary;
     const { width, height } = renderer.domElement;
     const scale = Math.min(1, Math.sqrt(2100000 / (width * height)));
     this.buffer.setSize(Math.ceil(width * scale), Math.ceil(height * scale));
@@ -73,7 +74,8 @@ export class GardenCache {
     }
     const bg = scene.background;
     const hidden = [...scene.children.filter(o => o !== world && !o.isLight),
-      ...world.children.filter(o => o !== tiles), ...tiles.children.filter(o => o !== garden)].filter(o => o.visible);
+      ...world.children.filter(o => o !== tiles && o !== objects),
+      ...[...tiles.children,...objects.children].filter(o => o !== garden && !(stationary && still.has(o)))].filter(o => o.visible);
     hidden.forEach(o => { o.visible = false; });
     scene.background = null;
     renderer.setRenderTarget(this.buffer);

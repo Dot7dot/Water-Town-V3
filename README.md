@@ -1,20 +1,40 @@
 # 喝水小鎮 V3 · Water Town
 
-每記錄一杯水，湖心小鎮就會下雨。從一座瓦房、一方小池開始，種下新芽，讓小鎮慢慢長大。
+每記錄一杯水，漂浮小鎮就會下雨，水車也會跟著加速。從紅屋頂小木屋和一格泉水開始，讓新芽長成一片花園。
 
-![湖心小鎮桌機實景](docs/water-town-v3.webp)
+![擴建後的小鎮](docs/water-town-grown.webp)
 
-[查看手機畫面](docs/water-town-mobile.webp) · [原版喝水小鎮](https://github.com/Dot7dot/Water-Town/tree/bfb6cfb55cae03495590d990e02e2fdd7d2a8efc) · [湖心亭的視覺參考](https://www.threads.com/@guizang7418/post/Dg1WLxQitGO)
+上圖是用測試進度擺放的 6×6 小鎮。新遊戲保留原版的 2×3 土地、一座小木屋、浮萍、蕨類和常春藤。
+
+[起始畫面](docs/water-town-v3.webp) · [手機畫面](docs/water-town-mobile.webp) · [擴建後的手機畫面](docs/water-town-grown-mobile.webp) · [原版喝水小鎮](https://github.com/Dot7dot/Water-Town/tree/bfb6cfb55cae03495590d990e02e2fdd7d2a8efc)
+
+## 三個領地的收藏
+
+| 領地 | 植物與海洋生物 | 建築與裝飾 |
+| --- | ---: | ---: |
+| 喝水小鎮 | 25 | 15 |
+| 熱帶雨林 | 12 | 8 |
+| 海底亞特蘭提斯 | 13 | 9 |
+
+在圖鑑點選已發現的植物，可以切換生長階段。花朵、果實和枯萎時的造型依品種而異。預覽不會改變實際進度。
+
+<details>
+<summary>查看全部模型，包含尚未解鎖的收藏</summary>
+
+![50 種植物與海洋生物](docs/plants.webp)
+![32 種建築與裝飾](docs/buildings.webp)
+
+</details>
 
 ## 操作
 
 | 操作 | 功能 |
 | --- | --- |
 | 記錄喝水 | 選擇水或飲料，再選容器和確認容量。預設提供 250、500、700 ml，也能自訂。 |
-| 拖曳、雙指、滾輪 | 拖曳環繞湖心島並改變仰角，雙指縮放或旋轉，滑鼠滾輪縮放。按住 Shift 拖曳可平移。 |
+| 拖曳、雙指、滾輪 | 在主鎮拖曳環繞浮島並改變仰角，雙指縮放或旋轉，滑鼠滾輪縮放。按住 Shift 拖曳可平移。 |
 | 點湖面或樹冠 | 引來錦鯉，或讓花瓣飄落。右上角可開啟音效。 |
-| 點湖心亭或飲水進度卡 | 查看濕度、新芽、擴建進度和領地。 |
-| 點石階或地圖 | 切換俯視角度，拖曳可平移。點植物或房子可移動、收納或轉向。 |
+| 點笑臉水滴、水車或飲水進度卡 | 查看濕度、新芽、擴建進度和領地。 |
+| 點木牌或地圖 | 切換俯視角度，虛線格會預告下次擴建的位置。點植物或房子可移動、收納或轉向。 |
 | 右側工具 | 拍照存檔、切換地圖、重設視角、隱藏介面。按 Esc 或縮回圖示可離開觀景模式。 |
 | 日記、圖鑑、商店、背包 | 查看紀錄與月曆、收集植物和建築、購買並擺放物件。 |
 | 設定 | 調整每日目標、提醒間隔、水壺與繁中或英文介面。 |
@@ -37,7 +57,7 @@ npm start
 
 開啟 [localhost:3000](http://localhost:3000/)。使用 `?debug` 可在設定中快轉一天。測試快轉會改變目前存檔，建議用獨立的瀏覽器設定檔。`?nosw` 可在全新的瀏覽器工作階段略過 service worker 註冊。
 
-- `npm test` 執行原版規則測試、初始與最大島嶼的網格檢查、錦鯉互動和離線檔案清單檢查。
+- `npm test` 執行原版規則測試、三個領地的網格檢查、各品種的生長階段、建築模型、水車出水口、錦鯉互動和離線檔案清單檢查。
 - 另有手機尺寸的端到端測試。伺服器啟動後，在有 Python Playwright 與 Chromium 的環境執行 `python3 tests/browser.py`。若使用系統 Chromium，可設定 `CHROMIUM=/usr/bin/chromium`。測試用獨立瀏覽器環境確認喝水、日記、擴建、種植、拍照、商店、圖鑑、語言及離線重載。
 
 ## 安裝與存檔
@@ -50,12 +70,13 @@ GitHub Actions 在推送時執行測試。要發布 GitHub Pages，可在儲存�
 
 ## 場景實作
 
-V3 以原版 3D 遊戲為基礎，重作起始領地的湖心園林。雨林和海底領地沿用舊版造型。亭子的曲面屋頂、瓦楞、老松、花木、苔石、石階、錦鯉及白鷺都由程式建立。遠山和景深前景使用程式繪製的紋理。
+V3 延續原版漂浮方格島、紅屋頂小木屋和笑臉水滴的設計。[美術參考](https://www.threads.com/@guizang7418/post/Dg1WLxQitGO)用於研究材質層次、景深、反射與光影。場景和收藏模型使用 Three.js 程式建模。
 
-- `js/garden/geometry.js`、`architecture.js`、`plants.js`、`island.js` 合併靜態網格，依可用地塊尺寸生成岸線和石廊。
-- `js/garden/lake.js` 以鏡像相機產生倒影，著色器處理水面波紋、反光和點擊漣漪。
-- `js/garden/cache.js` 快取靜態景物的顏色與深度。視角或場景改變時更新快取，保留遊戲物件的遮擋與點選。
-- `js/garden/life.js`、`foreground.js` 處理魚群、振翅、花瓣與近景枝葉。
-- `js/scene.js` 負責相機、手勢、物件同步和截圖。`js/game.js` 保留獨立的遊戲規則。
+- `js/garden/botany.js` 和 `reef.js` 根據品種、生長階段和固定亂數種子生成葉脈、花瓣、果實、藤蔓與珊瑚。每株使用一個帶頂點色的網格，移動或讀檔後保留原有枝形。
+- `js/garden/architecture.js`、`details.js` 和 `js/models.js` 共用建築模型。屋瓦和梁柱合併繪製，風車葉片、蜜蜂、燈光和玻璃另行處理。
+- `js/garden/island.js` 和 `plants.js` 依地塊尺寸生成土層、藤蔓、草木與礁石。`spring.js` 讓水車跟著河道移位，水滴裡的水位顯示每日進度。
+- `js/garden/lake.js` 使用鏡像相機和著色器產生動態水面。`life.js` 和 `foreground.js` 處理魚群、飛鳥、花瓣和遠近景。
+- `js/garden/cache.js` 快取靜止地物的顏色與深度，保留物件遮擋和點選。編輯、擴建或植物彈跳時，遊戲物件回到即時渲染。
+- `js/scene.js` 處理手勢、截圖、縮圖和物件同步。`js/game.js` 管理飲水與成長規則。
 
 Three.js r170、animate.css 和 Yuji Syuku 標題字型子集的授權文件收錄於 `vendor/`。
