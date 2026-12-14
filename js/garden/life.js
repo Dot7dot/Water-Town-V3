@@ -1,6 +1,5 @@
 import * as T from '../../vendor/three.module.min.js';
-import { Batch, v, polar, tau } from './geometry.js';
-import { rng } from '../models.js';
+import { Batch, v, polar, tau, rng } from './geometry.js';
 import { LAKE } from './island.js';
 
 function koi(index, clock) {
@@ -112,7 +111,7 @@ export class LakeLife {
       const angle = t * 0.107 + 0.53 + i * 0.21;
       bird.position.set(x+Math.sin(angle)*(rx+2+i*0.37),2.36+i*0.29+0.07*Math.sin(t*2+i),z-Math.cos(angle)*(rz+1.5));
       bird.rotation.y = -angle;
-      bird.scale.setScalar(1-i*0.14);
+      bird.scale.setScalar(0.74-i*0.095);
       const flap = Math.sin(t*3.6+i*1.7)*0.57-0.21;
       bird.children[0].rotation.x = flap;
       bird.children[1].rotation.x = -flap;

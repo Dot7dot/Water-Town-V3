@@ -1,13 +1,11 @@
 import * as T from '../../vendor/three.module.min.js';
-import { rng } from '../models.js';
-import { Batch, v, polar, tau, color, tint, surface } from './geometry.js';
+import { Batch, v, polar, tau, color, tint, surface, rng } from './geometry.js';
 import { Plants } from './plants.js';
-import { pavilion } from './architecture.js';
+import { millFrame } from './architecture.js';
 
-export const LAKE = -0.38;
+export const LAKE = -2.47;
 const clamp = t => Math.max(0, Math.min(1, t));
 const power = (a, e) => Math.sign(a) * Math.pow(Math.abs(a), e);
-const lift = (p, y) => p.clone().add(v(0, y, 0));
 
 // Fine flecks and strata at a consistent world scale, including steep faces.
 function granite() {
@@ -53,181 +51,195 @@ function stone(b, rand, p, rx, ry, rz, shade, moss = 0.35) {
   });
 }
 
-function stairs(b, rand, x, d) {
-  const path = t => v(x + 0.62 + 0.53 * Math.sin(Math.PI * t * 0.88), 1.08 - 1.32 * t, -0.21 + t * (d + 0.62));
-  const n = Math.ceil(11 + d);
-  for (let j = 0; j < n; j++) {
-    const p = path(j / n);
-    const delta = path((j + 1) / n).sub(p);
-    const a = Math.atan2(delta.x, delta.z);
-    const depth = delta.length();
-    const w = 0.72 + rand() * 0.06;
-    b.box(lift(p, -0.29), w - 0.03, 0.49, depth * 1.31, 0x897e6d, a);
-    b.box(p, w, 0.123, depth * 1.23, tint(0xd1c4a8, 0.84 + rand() * 0.26), a);
-    b.box(lift(p, -0.05), w + 0.015, 0.036, depth * 1.27, 0xb6aa92, a);
-    if (j % 4 === 1) {
-      for (const side of [-1, 1]) {
-        const post = p.clone().add(polar(w * 0.51 * side, a + tau / 4));
-        b.box(post, 0.128, 0.45, 0.134, 0xa79c84, a);
-        b.box(lift(post, 0.23), 0.155, 0.057, 0.158, 0xddd2bf, a);
-        b.oval(lift(post, 0.28), 0.06, 0.06, 0.06, 0xc3bba9, 7);
-      }
-    }
-  }
+// Find the point where the river meets the eastern edge. Inland springs
+// feed a pipe below the turf until the river reaches this side again.
+export function millSite(w, d, water) {
+  const edge = water.find(([x]) => x === w-1);
+  const source = edge || water[0];
+  return { center: v(w/2+0.405, edge ? -0.497 : -0.753, source ? source[1]+0.5 : d/2), buried: !edge };
 }
 
-function stoneLamp(b, p) {
-  b.box(p, 0.34, 0.13, 0.34, 0x928b72);
-  b.tube([p, lift(p, 0.44)], t => 0.09 - t * 0.025, 0xafa691, 8);
-  b.box(lift(p, 0.42), 0.32, 0.08, 0.32, 0xa29987);
-  b.box(lift(p, 0.57), 0.216, 0.24, 0.216, 0xffbb50);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) {
-    b.box(p.clone().add(v(x * 0.105, 0.57, z * 0.105)), 0.033, 0.26, 0.033, 0x494131);
-  }
-  b.box(lift(p, 0.69), 0.38, 0.055, 0.38, 0x857b63);
-  b.tube([lift(p, 0.69), lift(p, 0.84)], t => 0.28 - t * 0.23, 0x756f5a, 6);
-  b.oval(lift(p, 0.85), 0.06, 0.078, 0.06, 0xbdb39e, 7);
-}
-
-// The footpath reaches from the plinth to the staircase on every plot size.
-// Keep the top of the embankment below the river and plant hit planes.
-function embankment(rock, built, plants, w, d, pebble) {
-  const rand = rng('embankment');
-  const x = w / 2;
-  const count = Math.ceil((x + 0.1) * 3);
-  const length = (x + 0.1) / count;
-  const h = (px, pz) => {
-    const u = Math.max(0, Math.abs(px) - x) / 2.7;
-    const v = Math.max(0, -pz / 2.25, (pz - d) / 1.34);
-    const r = u * u + v * v;
-    return -0.115 - r * r * 0.38 + Math.sin(px*9+pz*4) * 0.045 * Math.min(1,r);
+// Rounded, square strata echo the stacked earthen blocks of the original
+// floating town. A common outline at successive levels avoids cracks.
+function soil(b, w, d) {
+  const layers = [
+    [0.14,-0.145,0x738e33], [0.18,-0.224,0x808836], [0.171,-0.302,0x927332],
+    [0.14,-0.33,0xc08142], [0.142,-0.477,0xc68b50], [0.12,-0.491,0x976239],
+    [0.106,-0.73,0xb57645], [0.018,-0.78,0x8a5432], [-0.045,-0.85,0x985d38],
+    [-0.226,-0.96,0x6e4634], [-0.39,-1.08,0x805338], [-0.53,-1.24,0x63412c],
+    [-0.72,-1.31,0x523425],
+  ];
+  const points = (w+d)*12;
+  const point = (i,j) => {
+    const [out,y] = layers[j], a = tau*i/points;
+    const n = Math.sin(a*7+j*0.17)*0.041+Math.sin(15*a)*0.03;
+    const f = j<2 ? 0 : j/7;
+    const x = (w/2+out+n*f)*power(Math.sin(a),0.22);
+    const z = (d/2+out+n*f)*power(Math.cos(a),0.22);
+    return v(x,y+n*f,z+d/2);
   };
-  rock.grid((w+6)*6,(d+5)*6,(u,t) => {
-    const px = (u-0.5)*(w+6), pz = -2.7 + (d+5)*t;
-    return v(px, h(px,pz), pz);
-  }, () => tint(0x68702b,0.6+rand()*0.6));
-  for (let i = 0; i < count; i++) {
-    const p = v(1.02 + (i+0.5)*length,1.17,-0.52);
-    built.box(p,length+0.008,0.18,0.84,tint(0xc8bfaa,0.88+rand()*0.14));
-    built.box(lift(p,-0.72),length+0.016,1.32,0.76,0x736b5f);
-    if (i % 2 === 0) {
-      const support = p.clone().add(v(0,0.14,-0.39));
-      built.box(support,0.12,0.48,0.12,0xc6bdad);
-      built.box(lift(support,0.25),0.15,0.065,0.15,0xddd4c2);
-      const boulder = v(p.x,0.3,-0.4);
-      pebble(boulder,0.57,0.87,0.62,0.62);
-      plants.shrub(lift(boulder,0.6),0.41);
-    }
+  for (let j=1;j<layers.length;j++) {
+    b.grid(points,1,(u,t)=>point(u*points,j-1+t),layers[j][2]);
   }
-  built.box(v(1.02+(x+0.1)/2,1.4,-0.91),x+0.1,0.069,0.083,0xac9f82);
-  for (let i = 0; i < (w+d)*39; i++) {
-    const side = i%4;
-    const px = side < 2 ? (side ? -1 : 1)*(x+0.15+rand()*1.9) : (rand()-0.5)*w;
-    const pz = side < 2 ? d*rand() : side === 2 ? d+rand() : -rand()*1.8;
-    plants.tuft(v(px,h(px,pz),pz),0.13+rand()*0.24);
-  }
-  for (let j = 0; j < d; j++) {
-    for (const s of [-1,1]) {
-      const p = v(s*(x+0.38), -0.19, j+0.4);
-      pebble(p,0.42,0.33,0.74,0.96);
-      plants.shrub(lift(p,0.22),0.25+rand()*0.24);
-    }
-  }
+  b.grid(points,1,(u,t)=>point(u*points,0).lerp(v(0,-0.156,d/2),t),0x677635);
+  b.grid(points,1,(u,t)=>point(u*points,layers.length-1).lerp(v(0,-1.36,d/2),t),0x553626);
 }
 
-// Local origin at the rear edge of the plot. Landmarks move outwards as it grows.
-export function buildGarden(w, d) {
-  const garden = new T.Group();
-  const rnd = rng('lotus-lake');
-  const rock = new Batch(), built = new Batch(), plants = new Plants(rnd);
-  const x = w / 2;
-  const shades = [0xc2bca5, 0x8d8f89, 0x757974, 0xafa998, 0x939081];
-  const pebble = (p, a, h, c, moss) => stone(rock, rnd, p, a, h, c, shades[Math.floor(5 * rnd())], moss);
-  const hill = (p, a, h, c) => {
-    pebble(p, a, h, c, 0.92);
-    for (let j = 0; j < 32; j++) {
-      const q = polar(a * 0.67 * Math.sqrt(rnd()), rnd() * tau, h * (0.77 + rnd() * 0.14)).add(p);
-      plants.tuft(q, 0.06 + 0.14 * rnd());
-    }
-  };
-  const deck = v(0.44, 1.32, -0.84);
-  const tower = pavilion();
-  tower.rotation.y = 0.14;
-  tower.position.copy(deck);
-  garden.add(tower);
-  hill(v(0.34, 0.22, -1.14), 1.52, 1.12, 1.29);
-  hill(v(-0.96, 0.01, -0.92), 1.21, 1.04, 1);
-  for (let i = 0; i < 12; i++) {
-    pebble(polar(1.09, i * tau / 12, -0.85).add(deck), 0.42, 0.73, 0.38, 0.82);
+function fence(b, start, a, len) {
+  const n = Math.ceil(len/0.35);
+  const at = (x,y) => start.clone().add(polar(x,a+tau/4,y));
+  for (let j=0;j<=n;j++) {
+    const x = j*len/n;
+    b.box(at(x,0.046),0.062,0.491,0.061,0xc38a51,a);
+    b.box(at(x,0.266),0.077,0.037,0.071,0xffdd98,a);
+    b.oval(at(x,0.299),0.039,0.033,0.036,0xffe4ae,7);
   }
-  plants.tree(v(-1.23, 0.83, -0.67), 1.08);
-  plants.tree(v(x + 1.98, 0.39, 0.1), 0.55, true, Math.PI + 0.54);
-  hill(v(x + 1.95, -0.16, 0.3), 0.94, 0.64, 0.8);
-  hill(v(-x - 1.33, -0.1, 0.94), 0.89, 0.67, 0.81);
-  plants.tree(v(-x - 1.38, 0.36, 1.21), 0.46, false, -0.37);
-  stoneLamp(built, v(-x - 0.5, 0.13, d - 0.18));
-  stairs(built, rnd, x, d);
+  for (const h of [0.103,0.205]) b.box(at(len/2,h),len,0.045,0.036,0xffe7af,a);
+}
 
-  // Jagged mineral shore, with successively smaller outcrops towards the lake.
-  const rx = x + 2.34, rz = d / 2 + 1.52;
-  const shore = (a, factor, y) => v(power(Math.sin(a), 0.75) * rx * factor, y, d / 2 - 0.37 + power(Math.cos(a), 0.75) * rz * factor);
-  const count = Math.floor(16 + 8 * (rx + rz));
-  for (let j = 0; j < count; j++) {
-    const a = j * tau / count;
-    const size = 0.25 + rnd() * 0.53;
-    const p = shore(a, 0.87 + rnd() * 0.18, LAKE + rnd() * 0.12);
-    const h = size * (0.39 + rnd() * 0.51);
-    pebble(p, size, h, size * (0.68 + rnd() * 0.32), 0.8);
-    const q = shore(a, 0.83 + rnd() * 0.09, LAKE + 0.02);
-    if (j % 2 === 0) plants.shrub(lift(q, h * 0.64), 0.19 + rnd() * 0.34);
-    for (let i = 0; i < 9; i++) plants.tuft(polar(rnd() * 0.37, rnd() * tau, h * 0.79).add(p), 0.19 * rnd() + 0.085);
-    if (rnd() < 0.52) {
-      for (let i = 0; i < 4; i++) {
-        const r = rnd() * 0.19 + 0.04;
-        pebble(shore(a + rnd() * 0.13, 1.03 + rnd() * 0.13, LAKE - 0.016), r, r * 0.8, r);
+function signpost(b, x, d) {
+  const p = v(-x-0.025,0,d-0.19);
+  const a = 0.48;
+  const at = (u,y,z=0) => p.clone().add(polar(z,a,y)).add(polar(u,a+tau/4));
+  b.box(at(0,0.129),0.069,0.619,0.061,0x995529,a);
+  b.box(at(0,0.31),0.421,0.195,0.045,0x874326,a);
+  b.box(at(0,0.31,0.025),0.397,0.169,0.013,0xffce7c,a);
+  b.box(at(0,0.421),0.469,0.041,0.114,0xbf492c,a);
+  // A tiny folded map with a blue stream crossing the planks.
+  for (let j=-1;j<=1;j++) {
+    b.box(at(j*0.086,0.314,0.037),0.083,0.117,0.013, j ? 0xfff4d0 : 0xf4e1b3,a);
+  }
+  b.tube([at(-0.111,0.284,0.045),at(-0.036,0.341,0.045),at(0.042,0.302,0.045),at(0.11,0.336,0.045)],0.01,0x208690);
+  b.oval(at(0.064,0.33,0.048),0.022,0.025,0.014,0xeb3b12,8,a);
+}
+
+// All scenery is anchored to the boundary, never to a placeable cell.
+// The garden origin is the middle of the back edge, at turf height.
+export function buildGarden(w, d, water = []) {
+  const garden = new T.Group(), rnd = rng('sky-orchard');
+  const rock = new Batch(), wood = new Batch(), sign = new Batch(), plants = new Plants(rnd);
+  const x = w/2;
+  const mill = millSite(w,d,water);
+  soil(rock,w,d);
+  millFrame(wood,mill.center,mill.buried);
+  signpost(sign,x,d);
+  const boulder = (p,r,h,c,moss=0) => stone(rock,rnd,p,r,h,r*0.92,c,moss);
+  const shades = [0xae7950,0x995c37,0x68422d,0x895135,0xd59a5f];
+  // Banks of wildflowers and threads of ivy on the exposed rock.
+  for (const [side,len,r] of [[0,w,d/2],[1,d,x],[2,w,d/2],[3,d,x]]) {
+    const a = side*tau/4;
+    const pos = (u,y,out=0) => v(0,0,d/2).add(polar(r+out,a,y)).add(polar(u,a+tau/4));
+    for (let i=0;i<len*4;i++) {
+      const u = (i+0.5)*0.25-len/2, p = pos(u,0);
+      const gap = side===1 && Math.abs(p.z-mill.center.z)<0.35;
+      const size = rnd()*0.17+0.074;
+      boulder(pos(u,-0.81-rnd()*0.23,-0.072-rnd()*0.16),size*1.26,size*1.24,shades[i%5]);
+      if (gap) continue;
+      boulder(pos(u,-0.166,0.062),0.179,0.125,0x8d813a,1);
+      if (rnd()<0.75) plants.trail(pos(u,-0.067,0.16),a,0.36+rnd()*0.82);
+      if (i%3===0) plants.shrub(pos(u,-0.07,0.115),0.158+rnd()*0.105);
+      for (let j=0;j<11;j++) {
+        const q = pos(u+0.23*(rnd()-0.5),-0.064,0.168*rnd());
+        plants.tuft(q,0.064+0.115*rnd());
+        if (j<4 && rnd()<0.72) plants.daisy(q,0.14+0.127*rnd(),[0xfffecc,0xffbc05,0xff654a,0xfffcf5][i%4]);
       }
+      if (i%3===1) boulder(pos(u,-0.527,0.12),0.065,0.044,0xecc18b);
     }
   }
-  for (let i = 0; i < 34 + w * 5 + d * 5; i++) {
-    const a = rnd() * tau;
-    const p = shore(a, 0.55 + 0.35 * rnd(), LAKE);
-    if (Math.abs(p.x) < x + 0.12 && p.z > -0.1 && p.z < d + 0.1) continue;
-    const s = 0.35 + rnd() * 0.39;
-    const h = s * (p.z < 0 ? 1.25 : 0.71);
-    if (p.x > x && p.x < x + 1.7 && p.z > 0) continue;
-    pebble(p, s, h, s, 1);
-    plants.shrub(lift(p, h * 0.67), 0.26 + rnd() * 0.45);
+  for (let i=0;i<9+w+d;i++) {
+    const q = v((rnd()-0.5)*(w-0.64),-1.19-rnd()*0.13,(d-0.78)*rnd()+0.39);
+    boulder(q,0.19+rnd()*0.23,0.142+rnd()*0.281,shades[i%5]);
+    if (i%3===0) {
+      const p = q.clone().add(v(0.17,-0.51-rnd()*0.23,-0.06));
+      boulder(p,0.06+rnd()*0.096,0.06+rnd()*0.074,shades[i%5]);
+      boulder(p.clone().add(v(0.14,0.13,0.08)),0.04,0.061,0xbf784a);
+    }
   }
-  for (let j = 0; j < 5; j++) {
-    const p = v(-x - 1.65 + rnd() * 0.65, 0, -1 + rnd() * 0.53);
-    pebble(p, 0.35 + rnd() * 0.27, 0.7 + rnd() * 0.73, 0.36, 0.36);
-    plants.shrub(p, 0.58);
-  }
-  // Mossy ledges, broken stair edges and drifts of grasses.
-  for (const [sx, sy, sz, size] of [
-    [-1.42, 0.63, -0.04, 0.64], [-1.13, 0.46, 0.02, 0.36], [-0.92, 0.93, -0.26, 0.33],
-    [0.46, 0.37, 0.02, 0.42], [0.87, 0.69, 0.03, 0.33], [0.82, 1.02, -0.07, 0.23],
-    [x + 0.26, 0.72, 0.19, 0.48], [x + 0.46, 0.32, 0.9, 0.52],
-    [x + 1.96, 0.27, 0.76, 0.58], [x + 1.83, 0.03, 1.49, 0.47],
-    [-x - 0.55, 0.1, 1.12, 0.52], [-x - 0.95, 0.05, d-0.22, 0.48],
-  ]) {
-    const p = v(sx, sy, sz);
-    pebble(lift(p, -size * 0.7), size, size * 0.8, size * 0.75, 1);
-    plants.shrub(p, size);
-  }
-  for (let i = 0; i < 12; i++) {
-    const p = shore(rnd()*tau, 1.07, LAKE);
-    const r = 0.16 + rnd()*0.38;
-    pebble(p, r, r*0.54, r*0.78, 0.85);
-    plants.shrub(lift(p,r*0.3),r*0.66);
-  }
-  for (const [a, r] of [[-0.24, 1.19], [-0.36, 1.25], [-0.91, 1.16], [-1.01, 1.2], [0.48, 1.16], [0.61, 1.21], [1.13, 1.2], [1.28, 1.14], [2.2, 1.2], [4.2, 1.08]]) {
-    plants.lotus(shore(a, r, LAKE + 0.003), 0.75 + rnd() * 0.52);
-  }
-  embankment(rock, built, plants, w, d, pebble);
-  for (const [kind, mesh] of [['shore', rock.mesh(granite())], ['steps', built.mesh(granite())], ['canopy', plants.wood.mesh()], ['canopy', plants.leaves.mesh()]]) {
+  // Rear orchard on its own outcrop beyond the last row of squares.
+  const tree = v(x-0.18,0.01,-0.213);
+  boulder(tree.clone().add(v(-0.041,-0.387,0.04)),0.452,0.389,0x88703e,1);
+  plants.fruitTree(tree,1.58);
+  plants.shrub(v(x-0.364,-0.047,-0.254),0.36);
+  plants.shrub(v(x+0.105,-0.083,-0.015),0.35);
+  fence(wood,v(-x+0.122,0,-0.087),0,Math.min(w-0.59,2.21));
+  fence(wood,v(-x-0.07,0,0.195),-tau/4,Math.min(1.38,d*0.42));
+  fence(wood,v(x-0.897,0,d+0.069),0,0.746);
+  for (const [kind,mesh] of [['shore',rock.mesh(granite())],['mill',wood.mesh()],['map',sign.mesh()],
+    ['canopy',plants.wood.mesh()],['canopy',plants.leaves.mesh()]]) {
     mesh.userData.kind = kind;
     garden.add(mesh);
   }
+  garden.userData.mill = mill;
   return garden;
+}
+
+// The other two realms keep their original terrain and palette, with
+// rainforest ferns or a branching reef growing only on the rock faces.
+export function wildIsland(w, d, sea) {
+  const rnd = rng(sea?'reef':'canopy');
+  const group = new T.Group(), bed = new Batch(), plants = new Plants(rnd);
+  soil(bed,w,d);
+  if (sea) {
+    for (let i=0;i<bed.colors.length;i+=3) {
+      const light = bed.colors[i]*0.65;
+      bed.colors[i] = 0.081+light*0.6;
+      bed.colors[i+1] = 0.094+light*0.83;
+      bed.colors[i+2] = 0.212+light;
+    }
+  }
+  function coral(p,h,angle,n,c) {
+    const end = p.clone().add(polar(h*0.68,angle,h));
+    plants.wood.tube([p,end],t=>h*(0.18-0.075*t),c,6);
+    if (n) {
+      for (const s of [-1,1]) coral(end,h*0.62,angle+s*(0.72+rnd()),n-1,c);
+    } else plants.leaves.oval(end,0.019,0.026,0.019,0xffd7a6,6);
+  }
+  for (let side=0;side<4;side++) {
+    const a = side*tau/4;
+    const len = side%2?d:w;
+    const pos = (u,y,r) => polar((side%2?w:d)/2+r,a,y).add(polar(u,a+tau/4)).add(v(0,0,d/2));
+    for (let i=0;i<len*4;i++) {
+      const u = (i+0.5)*0.25-len/2;
+      const base = pos(u,-0.105,0.11);
+      const c = sea ? [0x876991,0x68577b,0x437689] : [0x907857,0xab8d55,0x796744];
+      stone(bed,rnd,pos(u,-0.304,0.06),0.224,0.246,0.197,c[i%3],sea?0:1);
+      if (i%2===1) stone(bed,rnd,pos(u,-0.87,-0.081),0.301,0.288,0.302,c[i%3],sea?0:0.46);
+      if (sea) {
+        if (i%3===0) coral(base,0.114+rnd()*0.076,a,3,i%2?0xfc745a:0xd9559c);
+        for (let j=0;j<14;j++) {
+          plants.blade(base,j*2.4,0.084+0.082*rnd(),0.021,0.107+0.18*rnd(),j%2?0x22ad8f:0x75e7c7);
+        }
+        for (let j=0;j<6;j++) {
+          const q = pos(u+0.128*rnd(),-0.195-rnd()*0.624,0.167);
+          plants.leaves.oval(q,0.058,0.047,0.052,j%2?0xff8767:0x188e88,7);
+        }
+      } else {
+        plants.trail(pos(u,-0.117,0.206),a,0.499+rnd()*0.751);
+        for (let j=0;j<8;j++) plants.tuft(base,0.058+rnd()*0.181);
+        for (let j=0;j<6;j++) plants.blade(base,a+j*2.4,0.214,0.071,rnd()*0.244,j%2?0x429639:0x82c63a,0.43);
+        if (i%3===0) plants.daisy(base,0.314,0xff5c1b);
+      }
+    }
+  }
+  const rear = v(w/2-0.141,-0.026,-0.193);
+  stone(bed,rnd,rear.clone().add(v(0,-0.29,0)),0.359,0.36,0.292,sea?0x386d8c:0x817b33,sea?0:1);
+  if (sea) {
+    for (let i=0;i<6;i++) coral(rear,0.302+rnd()*0.145,i*tau/6,4,i%2?0xff7548:0xf55469);
+  } else {
+    const crown = rear.clone().add(v(0,1.31,0));
+    plants.branch([rear,rear.clone().add(v(0.157,0.6,0)),crown],0.094,0.052,11);
+    for (let i=0;i<16;i++) {
+      const a=i*2.4, h=0.141-i*0.034;
+      const points = Array.from({length:15},(_,k)=>polar(k*0.044,a,h*k/14+0.218*Math.sin(k*Math.PI/14)).add(crown));
+      plants.wood.tube(points,0.013,0x819f32);
+      points.forEach((p,j)=>{
+        for (const s of [-1,1]) plants.blade(p,a+0.84*s,0.241-j*0.01,0.037,-0.127,i%2?0x1c8345:0x71b522);
+      });
+    }
+  }
+  for (const mesh of [bed.mesh(sea?surface():granite()),plants.wood.mesh(),plants.leaves.mesh()]) {
+    mesh.userData.kind = 'shore';
+    group.add(mesh);
+  }
+  return group;
 }

@@ -1,7 +1,7 @@
 {
   "name": "喝水小鎮 Water Town V3",
   "short_name": "喝水小鎮",
-  "description": "記錄喝水，照顧你的湖心小鎮 · Grow a lakeside garden with every sip",
+  "description": "記錄喝水，讓你的漂浮小鎮長大 · Grow your floating town with every sip",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

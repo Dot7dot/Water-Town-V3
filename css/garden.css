@@ -23,8 +23,8 @@ button:focus-visible { outline: 3px solid #ffb95d; outline-offset: 3px; }
 .topbar > * { pointer-events: auto; }
 .brand { flex-direction: column; align-items: flex-start; gap: 5px; filter: drop-shadow(0 1px 6px #f4ffef88); }
 .brand-name { display: flex; gap: 6px; align-items: center; font: 46px/1.15 Yuji, var(--song); color: #133d3a; letter-spacing: 1px; }
-.brand-name svg { width: 17px; height: 26px; }
-.thirsty-mode .brand-name svg rect { fill: #efaf28; }
+.brand-name img { width: 37px; height: 37px; border-radius: 24%; box-shadow: 0 2px 4px #1d64842b; }
+.thirsty-mode .brand-name img { content: url(../icons/icon-thirsty.svg); }
 .wordmark { margin-left: 5px; color: #27504e; font: 600 12px/1.2 Georgia, serif; letter-spacing: .53em; }
 .top-actions { gap: 13px; margin-top: 4px; }
 .chrome-btn, .coin-pill, .back-home {
@@ -50,11 +50,11 @@ button:focus-visible { outline: 3px solid #ffb95d; outline-offset: 3px; }
 }
 .meter-title, .meter-realm { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; letter-spacing: .04em; }
 .meter-title svg { width: 19px; height: 20px; color: #128594; stroke-width: 2; }
-.meter-title b { margin-left: auto; font-size: 15px; color: #117377; }
+.meter-title b { margin-left: auto; font-size: 15px; color: #0a6aa0; }
 .meter-amount { font: 500 37px/1 Georgia, serif; letter-spacing: -1px; }
 .meter-amount small { font: 500 16px/1.3 var(--font); letter-spacing: 0; color: #426766; }
 .meter-track { height: 7px; border-radius: 10px; background: #22656025; box-shadow: inset 0 1px 1px #29595120; overflow: hidden; }
-.meter-track i { display: block; height: 100%; border-radius: 10px; background: linear-gradient(90deg,#217f82,#55c8b5); transition: width .6s; }
+.meter-track i { display: block; height: 100%; border-radius: 10px; background: linear-gradient(90deg,#168ac2,#53d4eb); transition: width .6s; }
 .meter-realm { margin-top: 4px; padding-top: 12px; border-top: 1px solid #17484421; font-size: 13px; }
 .meter-realm span { margin-left: auto; color: #4a6a64; font-size: 12px; }
 .meter-realm svg { width: 16px; height: 17px; }
@@ -83,7 +83,7 @@ button:focus-visible { outline: 3px solid #ffb95d; outline-offset: 3px; }
 .drink-btn {
   position: relative; height: 70px; padding: 0 37px 0 30px;
   font: bold 22px/1 var(--song); letter-spacing: .14em; white-space: nowrap; color: #fffeeb;
-  background: linear-gradient(178deg,#429e90,#15786f 48%,#09615c);
+  background: linear-gradient(178deg,#49c5e8,#168cc5 48%,#146ca7);
   border-radius: 46px; border: 2px solid #fff2c9;
   box-shadow: 0 3px 0 #b79b62, 0 7px 24px #06323c77, inset 0 2px 5px #ddffea70;
   text-shadow: 0 2px 3px #154b44; transition: transform .18s;
@@ -116,7 +116,7 @@ button:focus-visible { outline: 3px solid #ffb95d; outline-offset: 3px; }
   :root { --edge: 18px; }
   .topbar,body.thirsty-mode .topbar { top: calc(17px + var(--safe-t)); }
   .brand-name { font-size: 34px; gap: 3px; }
-  .brand-name svg { width: 13px; }
+  .brand-name img { width: 25px; height: 25px; }
   .wordmark { font-size: 9px; }
   .top-actions { gap: 8px; }
   .chrome-btn,.coin-pill { height: 38px; }
@@ -201,4 +201,20 @@ button:focus-visible { outline: 3px solid #ffb95d; outline-offset: 3px; }
   .sheet-head h2 { font-size: 18px; }
   .sheet-head .icon-btn { flex-shrink: 0; }
   .bottle-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.meter-expand { font-size: 13px; line-height: 1.25; color: #38684c; margin-top: -3px; }
+.growth-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-bottom: 14px; }
+.growth-steps button {
+  padding: 7px 10px; min-height: 36px; font-weight: 600; font-size: 14px;
+  border-radius: 14px; color: var(--ink); background: #e5f0e8;
+}
+.growth-steps button[aria-pressed=true] { color: white; background: #197967; }
+.dex-detail:not(.locked) img { width: min(192px,27vh); height: min(192px,27vh); }
+@media (max-width: 860px) {
+  .meter-expand { font-size: 12px; margin-top: 0; }
+  .growth-steps button { font-size: 13px; padding-inline: 8px; }
+}
+@media (max-height: 730px), (min-width: 621px) and (max-aspect-ratio:7/5) {
+  .meter-expand { display: none; }
 }

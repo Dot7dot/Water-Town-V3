@@ -35,6 +35,9 @@ function open(kind, html, { onClose, dismissable = true } = {}) {
     close() {
       if (closed) return;
       closed = true;
+      // The map can already be active while the outgoing sheet fades.
+      // Don't swallow a quick tap on its first placement marker.
+      wrap.inert = true;
       const i = stack.indexOf(api); if (i >= 0) stack.splice(i, 1);
       bd.classList.add('closing');
       if (kind === 'sheet') panel.classList.add('closing');
