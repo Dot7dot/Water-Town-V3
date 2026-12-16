@@ -14,7 +14,7 @@ function branching(b) {
     const c = fan?0xe04790:0xf26936;
     b.tube([p,bend,q],t=>r*(1-t*0.28),(t)=>tint(c,0.79+t*0.34),6);
     if (depth===0) {
-      b.oval(q,r,r*1.56,r,b.stage>=3?0xffeaab:0xffb9bb,6);
+      b.with({glow:b.stage>=3?0.85:0.3},()=>b.oval(q,r,r*1.56,r,b.stage>=3?0xb8fff4:0xffb9e8,6));
       return;
     }
     for (const s of [-1,1]) branch(q,a*0.61+s*(b.rand()*0.46+0.28),depth-1,r*0.771);
@@ -40,11 +40,11 @@ function shell(b) {
       return v(t*(0.45+flute)*Math.sin(a),t*(0.252+flute+Math.cos(a)*0.12),s*t*(0.227+flute)*Math.cos(a));
     },(u,t)=>tint(t>0.81?0xfaf8dd:0x609dc6,0.84+0.24*Math.cos(42*u)));
   }
-  b.oval(v(0,0.25,0),0.327,0.055,0.134,0x823edc,18);
-  if (b.stage===4) {
+  b.with({glow:0.3},()=>b.oval(v(0,0.25,0),0.327,0.055,0.134,0x823edc,18));
+  if (b.stage===4) b.with({glow:0.75},()=>{
     b.oval(v(0,0.416,0),0.138,0.138,0.138,0xffe4fb,18);
     b.oval(v(0.066,0.504,0.079),0.028,0.028,0.028,0xffffff,8);
-  }
+  });
 }
 
 function tubeCluster(b) {
@@ -57,10 +57,10 @@ function tubeCluster(b) {
     b.tube([polar(i?0.19:0,a),mid,end],(t,u)=>r*(1+0.077*Math.cos(6*u+t*4)),
       (t)=>tint(sponge?0xff9714:0xffe5be,0.82+0.43*t),14);
     b.oval(tip(end,-0.012),r,0.01,r,sponge?0xbd3a12:0xae5a41,12);
-    b.tube(Array.from({length:17},(_,k)=>polar(r,k*tau/16).add(end)),0.012,sponge?0xffda56:0xffebd9,5);
-    if (b.stage>=3) for (let j=0;j<15;j++) {
-      b.blade(end,j*turn,b.rand()*0.082,0.019,0.122+b.rand()*0.133,j%2?0xef1949:0xff7873);
-    }
+    b.with({glow:0.35},()=>b.tube(Array.from({length:17},(_,k)=>polar(r,k*tau/16).add(end)),0.012,sponge?0xffda56:0xffebd9,5));
+    if (b.stage>=3) b.with({glow:0.5},()=>{
+      for (let j=0;j<15;j++) b.blade(end,j*turn,b.rand()*0.082,0.019,0.122+b.rand()*0.133,j%2?0xef1949:0xff7873);
+    });
   }
 }
 
@@ -74,8 +74,10 @@ export function marine(b) {
       const p = polar(i?0.483:0,i*turn,i?0.19+0.062*i:0.732);
       b.twig([base,p],0.107,0x956474);
       b.grid(32,7,(u,t)=>polar(t*(0.39+0.057*Math.cos(u*31)),u*tau,0.077*Math.sin(t*4)+0.048*Math.cos(53*u)*t).add(p),
-        (u,t)=>tint(t>0.85?0xc7ffa6:0x44baa4,0.81+t*0.38));
-      if (stage>=3) for (let j=0;j<15;j++) b.oval(polar(0.305*rand(),j*turn,0.076).add(p),0.027,0.045,0.027,0xffd375,6);
+        (u,t)=>tint(t>0.85?0xc7ffa6:0x2f8f9a,0.81+t*0.38));
+      if (stage>=3) b.with({glow:0.7},()=>{
+        for (let j=0;j<15;j++) b.oval(polar(0.305*rand(),j*turn,0.076).add(p),0.027,0.045,0.027,0xffd375,6);
+      });
     }
     return;
   }
@@ -88,7 +90,7 @@ export function marine(b) {
       const edge = (u,t) => polar(t*0.102+Math.sin(8*t+i)*0.06,a,t*h).add(p)
         .add(polar((u-0.5)*(kelp?0.129:0.035)*(1-t**4),a+tau/4+t*1.92));
       b.grid(3,14,edge,(u,t)=>tint(kelp?0x90af28:0x29c582,0.54+0.7*t+0.18*u));
-      if (kelp) for (let j=1;j<7;j++) b.oval(edge(j%2,j/8),0.022,0.034,0.021,0xdca326,6);
+      if (kelp) b.with({glow:0.4},()=>{ for (let j=1;j<7;j++) b.oval(edge(j%2,j/8),0.022,0.034,0.021,0xdca326,6); });
     }
     return;
   }
@@ -103,8 +105,21 @@ export function marine(b) {
       const t = j/9;
       return polar(radius*t+0.054*Math.sin(t*6),a+t*0.409,h*t).add(p);
     });
-    b.tube(path,t=>(lily?0.019:0.029)*(1-0.54*t),lily?0x63ffff:i%2?0xff73a9:0xff9272,6);
-    if (lily) path.forEach(q=>b.blade(q,a+1.3,0.083,0.023,0.045,0x1cd5f9,0.22,2));
-    if (stage>=3) b.oval(path.at(-1),0.032,0.036,0.032,lily?0xf9ffba:0xffdf77,6);
+    b.with({glow:lily?0.45:0},()=>{
+      b.tube(path,t=>(lily?0.019:0.029)*(1-0.54*t),lily?0x63ffff:i%2?0xc04a9a:0xff6a7a,6);
+      if (lily) path.forEach(q=>b.blade(q,a+1.3,0.083,0.023,0.045,0x1cd5f9,0.22,2));
+    });
+    if (stage>=3) b.with({glow:0.9},()=>b.oval(path.at(-1),0.032,0.036,0.032,lily?0xf9ffba:0x9ffff0,6));
+  }
+  if (lily) return;
+  // The man-eating anemone hides a toothed mouth among its tentacles.
+  const top = p.clone().add(v(0,0.012,0));
+  b.oval(top,0.15,0.03,0.15,0x5a1a4a,16);
+  b.oval(top.clone().add(v(0,0.012,0)),0.075,0.018,0.075,0x12060e,12);
+  b.with({glow:0.25},()=>b.tube(Array.from({length:21},(_,k)=>polar(0.09,k*tau/20).add(top)),0.022,0xff4f7a,8));
+  for (let k=0;k<14;k++) {
+    const a = k*tau/14;
+    const base = polar(0.088,a,0.018).add(top);
+    b.tube([base,polar(0.05,a,0.075).add(top)],t=>0.013*(1-t),0xfff4dc,5);
   }
 }

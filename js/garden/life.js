@@ -1,6 +1,7 @@
 import * as T from '../../vendor/three.module.min.js';
 import { Batch, v, polar, tau, rng } from './geometry.js';
 import { LAKE } from './island.js';
+import { addInk } from './ink.js';
 
 function koi(index, clock) {
   const b = new Batch();
@@ -20,8 +21,8 @@ function koi(index, clock) {
     b.grid(5, 3, (u, t) => v(0.09 - 0.12 * t - 0.08 * u, 0.014, sign * (0.06 + t * Math.sin(u * Math.PI) * 0.103)), 0xffd7ae);
     b.oval(v(0.205, 0.024, sign * 0.053), 0.012, 0.013, 0.013, 0x2d2115, 6);
   }
-  const m = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true,
-    opacity: 0.81, depthWrite: false, forceSinglePass: true });
+  // Spirit koi: opaque and inked like everything else, glowing faintly.
+  const m = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
   m.onBeforeCompile = shader => {
     shader.uniforms.swimTime = clock;
     shader.vertexShader = 'uniform float swimTime;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
@@ -32,16 +33,18 @@ function koi(index, clock) {
   const fish = b.mesh(m);
   fish.castShadow = false;
   fish.scale.setScalar([1, 0.76, 0.87, 0.63][index % 4]);
-  return fish;
+  return addInk(fish, { swim: clock });
 }
 
 function egret() {
   const bird = new T.Group();
-  const b = new Batch(), white = 0xfffef2, dark = 0x273039;
+  // Night ravens with ember eyes circle the island.
+  const b = new Batch(), white = 0x3a2e4a, dark = 0x160f1e;
   b.oval(v(0,0,0), 0.16,0.055,0.06,white);
   b.tube([v(0.08,0,0),v(0.14,0.042,0),v(0.22,0.046,0)], t => 0.033 - 0.014*t,white);
   b.oval(v(0.23,0.046,0),0.04,0.03,0.034,white);
-  b.tube([v(0.25,0.05,0),v(0.36,0.04,0)], t => 0.017*(1-t),0xe29432);
+  b.tube([v(0.25,0.05,0),v(0.36,0.04,0)], t => 0.017*(1-t),0xc8a040);
+  b.with({glow:1},()=>{ for (const s of [-1,1]) b.oval(v(0.25,0.058,s*0.024),0.009,0.009,0.007,0xffb030,6); });
   for (const sign of [-1,1]) {
     const wing = new Batch();
     b.tube([v(-0.1,0,0),v(-0.32,0,sign*0.034)],0.008,dark,4);
@@ -54,7 +57,7 @@ function egret() {
   const body = b.mesh();
   body.castShadow = false;
   bird.add(body);
-  return bird;
+  return addInk(bird);
 }
 
 export class LakeLife {
@@ -67,7 +70,7 @@ export class LakeLife {
   constructor() {
     const rnd = rng('petals');
     this.group.add(...this.fish, ...this.flock);
-    this.petals = new T.InstancedMesh(new T.SphereGeometry(0.032,5,3), new T.MeshBasicMaterial({color:0xffb8b8}), 72);
+    this.petals = new T.InstancedMesh(new T.SphereGeometry(0.032,5,3), new T.MeshBasicMaterial({color:0xe8b8ff}), 72);
     this.petals.frustumCulled = false;
     this.group.add(this.petals);
     this.seeds = Array.from({ length: this.petals.count }, () => [rnd(),rnd(),rnd()]);

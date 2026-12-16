@@ -2,6 +2,7 @@ import * as T from '../../vendor/three.module.min.js';
 import { Batch, v, polar, tau } from './geometry.js';
 import { millWheel } from './architecture.js';
 import { LAKE } from './island.js';
+import { addInk } from './ink.js';
 
 // Revolve the smiling seed drop from the original app icon. The surface
 // carries a waterline in local space so that it follows the drop as it bobs.
@@ -45,8 +46,11 @@ class Drop extends T.Group {
           gl_FragColor = vec4(col,1.);
         }`,
     });
-    this.add(new T.Mesh(new T.LatheGeometry(outline.getPoints(36),48),glass));
+    const body = new T.Mesh(new T.LatheGeometry(outline.getPoints(36),48),glass);
+    body.userData.ink = true;
+    this.add(body);
     const detail = new Batch();
+    detail.weight = 0.45;
     const ink = 0x15384c;
     for (const s of [-1,1]) {
       detail.oval(v(s*0.096,-0.046,0.26),0.023,0.03,0.015,ink,12);
@@ -66,6 +70,7 @@ class Drop extends T.Group {
     const face = detail.mesh();
     face.castShadow = face.receiveShadow = false;
     this.add(face);
+    addInk(this);
   }
 }
 
@@ -117,6 +122,7 @@ export class Spring {
 
   constructor() {
     this.wheel.userData.kind = 'mill';
+    addInk(this.wheel);
     this.foam.frustumCulled = false;
     this.group.add(this.drop,this.wheel,this.foam);
   }

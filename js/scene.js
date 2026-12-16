@@ -5,31 +5,33 @@ import { foreground, realmSky } from './garden/foreground.js';
 import { GardenCache } from './garden/cache.js';
 import { Lake } from './garden/lake.js';
 import { buildGarden, wildIsland } from './garden/island.js';
+import { addInk, ensureInk, inkUniforms, INK_LAYER } from './garden/ink.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
 import { GRID, PLANT_MAP, BUILDING_MAP } from './data.js';
 import { buildPlant, buildBuilding, buildWallPlant, BUILD_SPEC, warnSprite, mat, STAGE_INDEX } from './models.js';
 import { buildIndex, terrainAt, plantStage, plantStatus, landRect, nextLandCells, realmOf } from './game.js';
 
-// Look of each realm: sky, light, water, tiles and the floating base.
+// Look of each realm: a twilight fantasy sky, moonlit warm key light,
+// violet fill, magical water, mossy tiles and the floating base.
 const TOWN_ANGLE = 0.67, TOWN_ELEVATION = 0.602;
 const THEMES = {
   town: {
-    sky: ['#9fd8ff', '#d9f1ff', '#fff3e6'], hemi: ['#dcf3ff', '#e0cbba', 1.69], sun: ['#fff0cf', 2.95],
-    water: { color: '#2ebfdd', emissive: '#0285be', opacity: 0.93 }, bed: '#4f9fd0',
-    G: ['#a4d554', '#93c94d'], Gm: ['#74c34f', '#6fbc49'], S: ['#f6dfaa', '#f0d79c'], Sm: ['#e3c98e', '#ddc285'],
-    cloud: '#ffffff', life: false,
+    sky: ['#2c2456', '#6a4f8f', '#f0a888'], hemi: ['#d2caff', '#6a5a78', 1.8], sun: ['#ffdcb8', 2.35],
+    water: { color: '#3fb8c8', emissive: '#4a3fc0', opacity: 0.9 }, bed: '#2a3f6a',
+    G: ['#76a35c', '#6c9954'], Gm: ['#559563', '#4f8e5d'], S: ['#dcc89e', '#d3bf93'], Sm: ['#c2b08c', '#baa884'],
+    cloud: '#d8c8ff', life: false,
   },
   forest: {
-    sky: ['#9fdcb8', '#e0f4dc', '#fff4dc'], hemi: ['#edfff1', '#ffedc8', 1.65], sun: ['#fff1cc', 2.33],
-    water: { color: '#2fb5a5', emissive: '#0f7f74', opacity: 0.92 }, bed: '#2f8f86',
-    G: ['#5fae4e', '#57a548'], Gm: ['#4a9a44', '#44913e'], S: ['#ddd6c3', '#d3cbb5'], Sm: ['#c5bea6', '#bdb59c'],
-    cloud: '#effff0', life: false,
+    sky: ['#2a2350', '#5a4a82', '#e09a86'], hemi: ['#d0ffe8', '#4a4a58', 1.7], sun: ['#ffd8a8', 2.05],
+    water: { color: '#2fb8a5', emissive: '#2a5fa8', opacity: 0.9 }, bed: '#1f4a5a',
+    G: ['#4e8c52', '#47854a'], Gm: ['#3d7c4c', '#387546'], S: ['#bab2a4', '#b0a898'], Sm: ['#a29a88', '#9a9280'],
+    cloud: '#c8b8ff', life: false,
   },
   sea: {
-    sky: ['#9be8f7', '#2fa6d6', '#0e4f8f'], hemi: ['#c8f6ff', '#1d5f8f', 1.35], sun: ['#d6fbff', 1.6],
-    water: { color: '#123a7a', emissive: '#0a2a6a', opacity: 0.86 }, bed: '#0a1f45',
-    G: ['#8f9bb3', '#8693ab'], Gm: ['#7a86a3', '#73809c'], S: ['#f2e2b8', '#ead9ad'], Sm: ['#dccb9c', '#d4c393'],
+    sky: ['#3a7fbf', '#183e7a', '#070f2f'], hemi: ['#b8e8ff', '#1a2f6a', 1.35], sun: ['#c8f0ff', 1.55],
+    water: { color: '#102a6a', emissive: '#3a1f8a', opacity: 0.86 }, bed: '#0a1435',
+    G: ['#7f8bb3', '#7683ab'], Gm: ['#6a76a3', '#63709c'], S: ['#e2d2b0', '#dacaa4'], Sm: ['#ccbb94', '#c4b38b'],
     cloud: '#ffffff', life: true,
   },
 };
@@ -83,6 +85,7 @@ export class CityScene {
     this.skies = {};
     this.themeId = null;
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+    this.camera.layers.enable(INK_LAYER);
     this.target = new THREE.Vector3(0, 0, 0);
     this.targetGoal = this.target.clone();
     this.theta = TOWN_ANGLE; this.elevation = this.elevationGoal = TOWN_ELEVATION; this.thetaGoal = this.theta;
@@ -107,7 +110,7 @@ export class CityScene {
     sun.shadow.bias = -0.00018; sun.shadow.normalBias = 0.009;
     sun.shadow.radius = 3;
     this.scene.add(sun);
-    this.scene.add(new THREE.AmbientLight('#ffffff', 0.2));
+    this.scene.add(new THREE.AmbientLight('#b8b0ff', 0.22));
 
     this.world = new THREE.Group(); this.scene.add(this.world);
     this.tiles = new THREE.Group(); this.world.add(this.tiles);
@@ -170,6 +173,7 @@ export class CityScene {
 
   buildIsland() {
     this.tileGeo = new RoundedBoxGeometry(0.97, 0.3, 0.97, 2, 0.07);
+    ensureInk(this.tileGeo, 0.6);
     this.bedGeo = new RoundedBoxGeometry(1, 0.2, 1, 1, 0.02);
     this.waterGeo = new THREE.BoxGeometry(1.0, 0.1, 1.0);
     this.waterMat = new THREE.MeshStandardMaterial({ color: '#3fb0f0', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.93, emissive: '#1e7fc0', emissiveIntensity: 0.18 });
@@ -246,7 +250,7 @@ export class CityScene {
         if (t === 'W') {
           water.push([x-x0,z-z0]);
           const bed = new THREE.Mesh(this.bedGeo, mat(this.theme.bed));
-          bed.position.set(c.x, -0.42, c.z); bed.receiveShadow = true; cell.add(bed);
+          bed.position.set(c.x, -0.42, c.z); bed.receiveShadow = true; bed.userData.noInk = true; cell.add(bed);
           const w = new THREE.Mesh(this.waterGeo, this.inGarden ? this.stream : this.waterMat);
           w.position.set(c.x, WATER_Y - 0.05, c.z); w.receiveShadow = true;
           w.userData = { kind: 'tile', x, z };
@@ -256,6 +260,7 @@ export class CityScene {
           m.position.set(c.x, -0.15, c.z);
           m.receiveShadow = true;
           m.userData = { kind: 'tile', x, z, terrain: t };
+          addInk(m);
           cell.add(m); this.tileMeshes.push(m);
         }
         this.tiles.add(cell);
@@ -353,6 +358,7 @@ export class CityScene {
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), mat(c1)); body.scale.set(1.6, 1, 0.6); f.add(body);
       const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.18, 6), mat(c2)); tail.rotation.z = Math.PI / 2; tail.position.x = -0.3; f.add(tail);
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), mat('#1a1a2a')); eye.position.set(0.16, 0.04, 0.08); f.add(eye);
+      addInk(f);
       f.userData = { fish: { r: 5.5 + i * 0.9, y: 0.8 + (i % 3) * 0.9, speed: 0.18 + i * 0.03, phase: i * 1.3, dir: i % 2 ? 1 : -1 } };
       this.seaLife.add(f);
     }
@@ -494,12 +500,22 @@ export class CityScene {
     Object.assign(this.camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH, far: 2 * dist + 40 });
     this.camera.updateProjectionMatrix();
     this.lake.dirty = true;
+    this.updateInk();
     this.camera.position.set(
       this.target.x + Math.sin(this.theta) * Math.cos(elev) * dist,
       this.target.y + Math.sin(elev) * dist,
       this.target.z + Math.cos(this.theta) * Math.cos(elev) * dist,
     );
     this.camera.lookAt(this.target);
+  }
+
+  // Keep the linework a constant, bold screen width; ease it slightly
+  // thinner when the whole island is in view so small plants stay legible.
+  updateInk() {
+    const { width, height } = this.renderer.domElement;
+    inkUniforms.inkScreen.value.set(width, height);
+    const perUnit = (this.height || height) / (this.viewH / this.zoom);
+    inkUniforms.inkSize.value = 2.6 * this.renderer.getPixelRatio() * THREE.MathUtils.clamp(Math.sqrt(perUnit / 70), 0.62, 1.15);
   }
 
   mapView(wall = false) {
@@ -698,7 +714,7 @@ export class CityScene {
   setGhost(spec, spot, valid) {
     if (this.ghost) {
       releasePlant(this.ghost);
-      this.ghost.traverse(o=>{ if (o.isMesh) o.material.dispose(); });
+      this.ghost.traverse(o=>{ if (o.isMesh && !o.isInk) o.material.dispose(); });
       this.world.remove(this.ghost);
       this.ghost = null;
     }
@@ -715,7 +731,8 @@ export class CityScene {
       bag.position.y = 0.3; obj.add(bag);
     }
     obj.traverse((o) => {
-      if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.6; o.castShadow = false; }
+      if (o.isInk) o.visible = false;
+      else if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.6; o.castShadow = false; }
     });
     const g = new THREE.Group(); g.add(obj);
     if (spot.wall) {
@@ -960,8 +977,8 @@ export function thumbnail(kind, id, growth) {
     thumbR.outputColorSpace = THREE.SRGBColorSpace;
     thumbR.toneMapping = THREE.ACESFilmicToneMapping;
     thumbScene = new THREE.Scene();
-    thumbScene.add(new THREE.HemisphereLight('#ffffff', '#ffe6cc', 1.6));
-    const d = new THREE.DirectionalLight('#fff4df', 2.38);
+    thumbScene.add(new THREE.HemisphereLight('#f0eaff', '#b8a0c0', 1.7));
+    const d = new THREE.DirectionalLight('#ffe8d0', 2.1);
     d.position.set(5,7,3);
     d.castShadow = true;
     Object.assign(d.shadow.camera,{left:-2,right:2,top:2,bottom:-2,near:1,far:19});
@@ -969,6 +986,7 @@ export function thumbnail(kind, id, growth) {
     d.shadow.normalBias = 0.006;
     thumbScene.add(d);
     thumbCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+    thumbCam.layers.enable(INK_LAYER);
   }
   const g = new THREE.Group();
   if (kind === 'building') {
@@ -1004,6 +1022,7 @@ export function thumbnail(kind, id, growth) {
       g.add(buildPlant(info));
     }
   }
+  addInk(g);
   thumbScene.add(g);
   const box = new THREE.Box3().setFromObject(g);
   const c = box.getCenter(new THREE.Vector3());
@@ -1013,7 +1032,13 @@ export function thumbnail(kind, id, growth) {
   thumbCam.updateProjectionMatrix();
   thumbCam.position.set(c.x + 10, c.y + 7, c.z + 10);
   thumbCam.lookAt(c);
+  // Same linework, sized for the small collection cards.
+  const screen = inkUniforms.inkScreen.value.clone(), size = inkUniforms.inkSize.value;
+  inkUniforms.inkScreen.value.set(204, 204);
+  inkUniforms.inkSize.value = 3.4;
   thumbR.render(thumbScene, thumbCam);
+  inkUniforms.inkScreen.value.copy(screen);
+  inkUniforms.inkSize.value = size;
   const url = thumbR.domElement.toDataURL('image/png');
   thumbScene.remove(g);
   releasePlant(g);

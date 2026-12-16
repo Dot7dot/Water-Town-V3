@@ -2,7 +2,8 @@ import { Batch, polar, rng, tau, tint, v } from './geometry.js';
 import { tiledRoof } from './architecture.js';
 
 const turn = 2.39996;
-const oak=0x97552a, dark=0x583628, spruce=0x246d73, teal=0x228a9b, brass=0xeaa53a, ivory=0xffedc3;
+const oak=0x5a3a3e, dark=0x2a1a22, spruce=0x2f3f6b, teal=0x3a5a8a, brass=0xe0a53a, ivory=0xe8dcf5;
+const lamplight=0xffb04a;
 const ring = (b,p,r,w,c,n=32) => b.tube(Array.from({length:n+1},(_,i)=>polar(r,tau*i/n).add(p)),w,c,6);
 
 // Build a single static shell from the older rounded forms and their
@@ -25,6 +26,7 @@ function joinStatic(group,b) {
     }
     const n = geo.index?.count ?? geo.attributes.position.count;
     for (let i=0;i<n;i++) b.indices.push(start+(geo.index ? geo.index.getX(i) : i));
+    b.spread(start);
     part.removeFromParent();
   }
 }
@@ -32,11 +34,11 @@ function joinStatic(group,b) {
 function pediment(b,id) {
   const tower = id==='clocktower', house = id==='house2', tea = id==='teahouse';
   const [w,h,rise,clay,edge] = {
-    clocktower:[0.3,1.4,0.456,0x267c6e,0x57aa91],windmill:[0.3,1.15,0.424,0xcc4b2b,0xf28348],
-    house2:[0.82,1.3,0.589,0x4678b3,0x85c4db],teahouse:[0.78,0.56,0.427,0x324858,0x537485],
+    clocktower:[0.3,1.4,0.456,0x1f4f5a,0x3f8a8a],windmill:[0.3,1.15,0.424,0x6a2a4a,0xa04a6a],
+    house2:[0.82,1.3,0.589,0x3a2a6a,0x6a5aa8],teahouse:[0.78,0.56,0.427,0x1e2638,0x3a4a66],
   }[id];
   tiledRoof(b,w+0.103,h,rise,clay,edge);
-  const c = house?0x356599:tea?dark:oak;
+  const c = house?0x2a2440:tea?dark:oak;
   for (let j=0;j<4;j++) {
     const a = j*tau/4;
     const at = (x,y,z=0) => polar(w+z,a,y).add(polar(x,a+tau/4));
@@ -48,6 +50,7 @@ function pediment(b,id) {
     if (tower) {
       const dial = (r,t)=>at(Math.sin(t)*r,1.15+r*Math.cos(t),0.037);
       b.tube(Array.from({length:37},(_,i)=>dial(0.183,i*tau/36)),0.019,brass);
+      b.with({glow:0.6},()=>b.oval(at(0,1.15,0.03),0.17,0.17,0.012,0xd8ffe8,20));
       for (let i=0;i<12;i++) b.tube([dial(0.123,i*tau/12),dial(0.155,i*tau/12)],0.008,dark,5);
       b.oval(at(0,1.15,0.044),0.021,0.021,0.021,brass);
     }
@@ -57,7 +60,7 @@ function pediment(b,id) {
         for (const y of (tea?[0.319]:[j?0.4:0.38,1.02])) {
           const x = side*(j&&!tea?0.35:0.45);
           if (tea) {
-            bar(x,y,0.016,0.43,0.27,0.036,0xfcb75c);
+            b.with({glow:0.85},()=>bar(x,y,0.016,0.43,0.27,0.036,lamplight));
             for (let k=-3;k<=3;k++) bar(x+k*0.061,y,0.039,0.014,0.28,0.016,dark);
           } else {
             for (const s of [-1,1]) bar(x+s*0.144,y,0.025,0.046,0.23,0.042,spruce);
@@ -68,21 +71,21 @@ function pediment(b,id) {
           for (let k=-3;k<=3;k++) {
             const q = at(x+k*0.041,y-0.091,0.076);
             b.oval(q,0.041,0.038,0.047,0x529834,7);
-            b.oval(q.add(v(0,0.042,0)),0.024,0.024,0.024,k%2?0xff3727:brass,6);
+            b.with({glow:0.5},()=>b.oval(q.add(v(0,0.042,0)),0.024,0.024,0.024,k%2?0xd85aff:0x8affd8,6));
           }
         }
       }
     } else {
       for (let k=-1;k<=1;k++) {
         bar(k*0.107,0.568,0.009,0.082,0.183,0.031,dark);
-        bar(k*0.107,0.568,0.024,0.056,0.146,0.018,0xffbf58);
+        b.with({glow:0.85},()=>bar(k*0.107,0.568,0.024,0.056,0.146,0.018,lamplight));
       }
     }
   }
   if (tower) b.oval(v(0,1.932,0),0.048,0.065,0.048,brass);
   if (tea) {
     for (let i=-3;i<=3;i++) b.box(v(i*0.052,0.26,0.829),0.049,0.254,0.018,i%2?0x236961:0x2f7965);
-    b.oval(v(-0.712,0.406,0.849),0.07,0.089,0.07,0xff4424);
+    b.with({glow:0.9},()=>b.oval(v(-0.712,0.406,0.849),0.07,0.089,0.07,0x8affd0));
   }
 }
 
@@ -92,7 +95,7 @@ export function sails() {
   for (let i=0;i<4;i++) {
     const a = i*tau/4+0.52;
     const at = (x,y,z=0)=>v(Math.cos(a)*x-Math.sin(a)*y,Math.sin(a)*x+Math.cos(a)*y,z);
-    b.grid(6,8,(u,t)=>at(0.136*u,0.166+t*0.352,0.036*Math.sin(Math.PI*u)),(u,t)=>t>0.84?0xce482d:0xfff6d7);
+    b.grid(6,8,(u,t)=>at(0.136*u,0.166+t*0.352,0.036*Math.sin(Math.PI*u)),(u,t)=>t>0.84?0x6a2a4a:(u+t*3)%0.7<0.08?0x8a7a8a:0xd8cbd8);
     for (let j=0;j<6;j++) b.tube([at(0,0.166+j*0.071,0.012),at(0.14,0.166+j*0.071,0.012)],0.009,oak,5);
     b.tube([at(0,0),at(0,0.539)],0.022,dark);
     b.tube([at(0.136,0.154),at(0.136,0.528)],0.012,oak);
@@ -147,8 +150,8 @@ function utilities(b,id) {
     b.box(v(0,1.077,0),0.063,0.036,1.65,brass);
     for (let i=0;i<21;i++) {
       const q = v((i%7-3)*0.197,0.181,0.45-0.45*Math.floor(i/7));
-      b.oval(q,0.103,0.117,0.122,0x689234,7);
-      b.oval(q.add(v(0,0.11,0)),0.061,0.071,0.061,i%3?0xff5a43:brass,7);
+      b.oval(q,0.103,0.117,0.122,0x2f4a3a,7);
+      b.with({glow:0.6},()=>b.oval(q.add(v(0,0.11,0)),0.061,0.071,0.061,i%3?0xd85aff:0x8affd8,7));
     }
   } else if (id==='beehive') {
     tiledRoof(b,0.309,0.721,0.163,0x318595,0x75bdb1);
@@ -286,15 +289,18 @@ function ground(b,id,def) {
     for (let i=0;i<7;i++) {
       const t = i*2.4;
       const h = (sea?0.116:0.058)+rand()*0.128;
-      const c = sea ? [0xe5668a,0xe88462,0x298787][j%3] : [0x387a36,0x67a235,0x98bb23][i%3];
+      const c = sea ? [0xe5668a,0xe88462,0x298787][j%3] : [0x2f5a3a,0x4a7a3a,0x6a8a3a][i%3];
       const q = polar(0.084,t,h*0.57).add(p);
+      b.weight = 0.3;
       const k = b.vertex(p,tint(c,0.41));
       b.vertex(polar(0.034,t+1.57).add(q),c);
       b.vertex(polar(0.107,t,h).add(p),tint(c,1.43));
       b.vertex(polar(-0.034,t+1.57).add(q),c);
       b.quad(k,k+1,k+2,k+3);
+      b.spread(k);
+      b.weight = 1;
     }
-    if (j%3===0) b.oval(v(p.x,p.y+0.111,p.z),0.037,0.031,0.037,j%2?0xff7727:0xfff3a7,6);
+    if (j%3===0) b.with({glow:0.6},()=>b.oval(v(p.x,p.y+0.111,p.z),0.037,0.031,0.037,sea?(j%2?0x9ffff0:0xff9fd8):(j%2?0xb07aff:0x9ffff0),6));
   }
 }
 
@@ -311,5 +317,16 @@ export function finishBuilding(group,def) {
     street(batch,id);
     ground(batch,id,def);
   }
+  // One twilight grade for every realm, then crooked fairy-tale tops.
+  batch.grade(def.realm==='sea'?0x7aa0ff:def.realm==='forest'?0x8fb08a:0xa08ac8,0.32,0.92);
+  const top = CROOKED[id];
+  if (top) batch.bend(top[0],{stretch:top[1],twist:top[2],lean:top[3],yaw:top[4]});
   group.add(batch.mesh());
 }
+
+// base height, stretch, twist, lean and lean direction above the walls
+const CROOKED = {
+  house2:[1.3,1.45,0.32,0.3,0.6], clocktower:[1.4,1.5,0.5,0.4,-0.5], windmill:[1.15,1.4,0.42,0.38,-2],
+  teahouse:[0.56,1.2,0.1,0.12,1], beehive:[0.72,1.5,0.4,0.6,0.3], well:[0.89,1.45,0.3,0.5,1.2],
+  maizehut:[0.5,1.35,0.5,0.35,0.8], shellhouse:[0.45,1.25,0.9,0.2,1.6], watertower:[1.55,1.4,0.3,0.5,-1],
+};
