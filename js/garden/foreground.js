@@ -8,7 +8,7 @@ function foliage(seed) {
   canvas.width = 600; canvas.height = 410;
   const g = canvas.getContext('2d');
   const random = rng(seed);
-  const greens = ['#0a2726','#18402d','#285431','#396b38','#568337','#95ab48','#c3cd65'];
+  const greens = ['#0a0816','#140f26','#1e1838','#2a2048','#3a2a5a','#5a4278','#7a5a9a'];
   function cluster(x, y, radius) {
     for (let k = 0; k < 165; k++) {
       const a = random() * 2 * Math.PI, r = Math.sqrt(random());
@@ -68,7 +68,7 @@ export function realmSky(stops, sea) {
   ctx.fillStyle = bg;
   ctx.fillRect(0,0,w,h);
   for (let k=0;k<4;k++) {
-    const shade = sea ? ['#187799','#10577d','#083558','#062448'] : ['#73b09a','#3b9377','#1b6959','#09514a'];
+    const shade = sea ? ['#187799','#10577d','#083558','#062448'] : ['#4a4a7a','#33395e','#1f2a46','#101a30'];
     ctx.fillStyle = shade[k];
     ctx.globalAlpha = 0.4+k*0.1;
     for (let i=0;i<w;i+=7) {
@@ -87,18 +87,19 @@ export function realmSky(stops, sea) {
     const x = rnd()*w*1.42, radius = 10+rnd()*112;
     const light = ctx.createLinearGradient(x-radius,0,x+radius,2*radius*0.514);
     light.addColorStop(0,'#ffffff00');
-    light.addColorStop(0.5,sea?'#b5fff72c':'#fffee827');
+    light.addColorStop(0.5,sea?'#b5fff72c':'#e0c8ff24');
     light.addColorStop(1,'#ffffff00');
     ctx.fillStyle = light;
     ctx.fillRect(0,0,w,h);
   }
   const haze = ctx.createRadialGradient(w*0.61,30,12,w*0.61,30,h);
-  haze.addColorStop(0,sea?'#f0fff8b0':'#fffad6cc');
+  haze.addColorStop(0,sea?'#f0fff8b0':'#ffd8c0a0');
   haze.addColorStop(1,'#ffffff00');
   ctx.fillStyle = haze;
   ctx.fillRect(0,0,w,h);
+  // Bioluminescent plankton under the sea, fireflies over the forest.
   for (let i=0;i<250;i++) {
-    ctx.fillStyle = sea?'#acffff8c':'#ffffb998';
+    ctx.fillStyle = sea?(i%4?'#acffff8c':'#d8a8ffa0'):(i%3?'#d8ff8aa8':'#fff0b0a0');
     ctx.beginPath();
     ctx.arc(rnd()*w,rnd()*h,rnd()*2.1,0,Math.PI*2);
     ctx.fill();
