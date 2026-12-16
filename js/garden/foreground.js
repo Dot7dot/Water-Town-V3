@@ -8,7 +8,7 @@ function foliage(seed) {
   canvas.width = 600; canvas.height = 410;
   const g = canvas.getContext('2d');
   const random = rng(seed);
-  const greens = ['#0a0816','#140f26','#1e1838','#2a2048','#3a2a5a','#5a4278','#7a5a9a'];
+  const greens = ['#0e2e28','#173f33','#21533b','#326844','#4a7f4a','#76a05a','#a6c472'];
   function cluster(x, y, radius) {
     for (let k = 0; k < 165; k++) {
       const a = random() * 2 * Math.PI, r = Math.sqrt(random());
@@ -68,7 +68,7 @@ export function realmSky(stops, sea) {
   ctx.fillStyle = bg;
   ctx.fillRect(0,0,w,h);
   for (let k=0;k<4;k++) {
-    const shade = sea ? ['#187799','#10577d','#083558','#062448'] : ['#4a4a7a','#33395e','#1f2a46','#101a30'];
+    const shade = sea ? ['#187799','#10577d','#083558','#062448'] : ['#78b6a0','#4a9680','#2c7a66','#175e52'];
     ctx.fillStyle = shade[k];
     ctx.globalAlpha = 0.4+k*0.1;
     for (let i=0;i<w;i+=7) {
@@ -87,13 +87,13 @@ export function realmSky(stops, sea) {
     const x = rnd()*w*1.42, radius = 10+rnd()*112;
     const light = ctx.createLinearGradient(x-radius,0,x+radius,2*radius*0.514);
     light.addColorStop(0,'#ffffff00');
-    light.addColorStop(0.5,sea?'#b5fff72c':'#e0c8ff24');
+    light.addColorStop(0.5,sea?'#b5fff72c':'#fffee82c');
     light.addColorStop(1,'#ffffff00');
     ctx.fillStyle = light;
     ctx.fillRect(0,0,w,h);
   }
   const haze = ctx.createRadialGradient(w*0.61,30,12,w*0.61,30,h);
-  haze.addColorStop(0,sea?'#f0fff8b0':'#ffd8c0a0');
+  haze.addColorStop(0,sea?'#f0fff8b0':'#fff8dcc0');
   haze.addColorStop(1,'#ffffff00');
   ctx.fillStyle = haze;
   ctx.fillRect(0,0,w,h);

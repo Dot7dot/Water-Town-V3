@@ -8,7 +8,7 @@ import { marine } from './reef.js';
 import { addInk } from './ink.js';
 
 export const STAGE_INDEX = { sprout: 0, young: 1, mature: 2, bloom: 3, fruit: 4, dead: 2 };
-const leaf = 0x4f8f3a, stem = 0x36602c, sun = 0x9fcf4a, bark = 0x2c1c26;
+const leaf = 0x5a9c3a, stem = 0x3f6e2e, sun = 0xa6d24a, bark = 0x46301f;
 const pollen = 0xffad04, pink = 0xff5489, cream = 0xfff8de;
 const turn = 2.39996;
 const zero = v(0,0,0);
@@ -75,7 +75,7 @@ class Specimen extends Batch {
   }
 
   // Small thorns pointing out from a path.
-  thorns(points,r,c=0x2a1c22,every=1) {
+  thorns(points,r,c=0x3a2a1e,every=1) {
     points.forEach((q,k)=>{
       if (!k || k%every) return;
       const a = k*turn*1.7;
@@ -274,8 +274,8 @@ function meadow(b) {
       const s = i?0.38+rand()*0.39:1, a = turn*i;
       const base = polar(i?0.247:0,a);
       const p = polar(0.038,a,0.304*s).add(base);
-      b.tube([base,up(base,s*0.123),p],t=>s*(0.088-0.038*t),0xe6dcf5,11);
-      b.oval(up(p,-0.07*s),0.097*s,0.021*s,0.097*s,0xc9b8e8);
+      b.tube([base,up(base,s*0.123),p],t=>s*(0.088-0.038*t),0xf0ead6,11);
+      b.oval(up(p,-0.07*s),0.097*s,0.021*s,0.097*s,0xd8d0b0);
       const cap = (u,t)=>polar(0.192*s*Math.sin(t*tau/4),u,0.164*s*Math.cos(t*tau/4)).add(p);
       b.grid(18,7,(u,t)=>cap(u*tau,t),(u,t)=>tint(i%2?0x2f9f9a:0x6a3fb5,1.28-0.49*t));
       // Luminous gills and freckles light the ground at night.
@@ -322,7 +322,7 @@ function meadow(b) {
     if (stage<3) {
       b.oval(p,0.032,0.051,0.032,0x93be2a,8);
     } else if (reed) {
-      b.oval(p,0.039,0.142,0.039,0x4a2a2e);
+      b.oval(p,0.039,0.142,0.039,0x6a4a2e);
       b.with({glow:0.8},()=>b.tube([up(p,0.124),up(p,0.197)],0.007,0xffc35a));
     } else if (dandelion) {
       // Wisps: the seed heads glow and drift like will-o'-the-wisps.
@@ -345,13 +345,13 @@ function meadow(b) {
   }
 }
 
-// Dark trees: knotted black trunks on splayed roots, twisted limbs and
-// deep violet or black-teal crowns. The old giants watch with glowing eyes.
+// Dark trees: knotted dark-bark trunks on splayed roots, twisted limbs and
+// deep forest-green or teal-green crowns. The old giants watch with glowing eyes.
 const CROWNS = {
-  oak:[0x1a1030,0x2c1d4d,0x45306e,0x6a4a96], willow:[0x0f2a2e,0x1d4a4a,0x3a7a6e,0x7fd6c0],
-  apple:[0x1d1433,0x3a2458,0x5d3a7d,0x8a5aa8], berry:[0x151c2a,0x23344a,0x33506a,0x4f7890],
-  sakura:[0x1e1430,0x34244e,0x4c3468,0x6e4e8c], cacao:[0x0f2a2a,0x1d4a40,0x2f6a55,0x5a9a6a],
-  ceiba:[0x101a2a,0x1e2e4a,0x2e4a6a,0x5a7aa0],
+  oak:[0x173c2a,0x265e38,0x3c7e46,0x66a45a], willow:[0x113c38,0x1f5c54,0x3c8c78,0x84d8c2],
+  apple:[0x123c3a,0x1f5e50,0x367e64,0x5ca482], berry:[0x12363c,0x1f5258,0x317272,0x529a92],
+  sakura:[0x1c3c30,0x2c5e42,0x467e54,0x6c9e68], cacao:[0x113c2c,0x1f5e3c,0x317e4c,0x5ca45c],
+  ceiba:[0x143c3c,0x205e58,0x307e70,0x5ca498],
 };
 const BLOSSOM = [0x6a2a63,0xc25aa8,0xf2a2e0,0xffe2ff];
 
@@ -415,7 +415,7 @@ function woodlands(b) {
         b.with({glow},()=>b.oval(q,r,h,r,c,9));
         if (oak) b.oval(up(q,h*0.64),r*1.18,h*0.42,r*1.18,bark,8);
         else if (berry) b.oval(up(q,h*0.94),0.022,0.006,0.022,0x29172e,6);
-        else b.blade(up(q,h),a,r*1.3,r*0.44,0.035,0x2e1f4a,0.15,3);
+        else b.blade(up(q,h),a,r*1.3,r*0.44,0.035,0x2e6a3a,0.15,3);
       }
     }
   }
@@ -438,14 +438,14 @@ function pine(b) {
     const p = v(0,0.335+i*0.147,0);
     const r = 0.418-i*0.051;
     b.grid(15,4,(u,t)=>polar((1-t)*r*0.84,u*tau,0.292*t-0.051*Math.cos(31*u)*(1-t)).add(p),
-      (u,t)=>wash(0x0b1a20,0x2f5f5a,t));
+      (u,t)=>wash(0x16402e,0x4f8a52,t));
     for (let j=0;j<7;j++) {
       const a = tau*j/7+turn*i;
       const tip = polar(r,a,-0.023).add(p);
       b.twig([up(p,0.145),tip],0.019,bark);
       for (let k=1;k<=5;k++) {
         const mid = up(p,0.143).lerp(tip,k/5);
-        for (const s of [-1,1]) b.blade(mid,a+s*0.92,0.084,0.041,-0.054,j%2?0x1f4a48:0x2e5e52,0.28,2);
+        for (const s of [-1,1]) b.blade(mid,a+s*0.92,0.084,0.041,-0.054,j%2?0x2a6a4a:0x3f7c4a,0.28,2);
       }
       if (b.stage===4 && i<4 && j%3===0) b.with({glow:0.8},()=>b.oval(up(tip,-0.064),0.035,0.074,0.035,0xb77cff,8));
     }
@@ -471,10 +471,10 @@ function fronds(b) {
     }
     const curve = t => polar(len*t,a,rise*t+0.19*Math.sin(t*2.92)).add(top);
     const glowing = !palm;
-    b.tube(Array.from({length:10},(_,k)=>curve(k/9)),t=>0.014-0.011*t,glowing?0x3f6a3a:0x79a71f,5);
+    b.tube(Array.from({length:10},(_,k)=>curve(k/9)),t=>0.014-0.011*t,glowing?0x4a7a3a:0x79a71f,5);
     for (let k=1;k<=9;k++) {
       const scale = 1-k*0.075;
-      const c = glowing ? ((i+k)%3?0x2f6b4a:0x3f8a58) : ((i+k)%3?0x438d2d:0x75bd24);
+      const c = glowing ? ((i+k)%3?0x3a7a4a:0x4f9a58) : ((i+k)%3?0x438d2d:0x75bd24);
       b.with({glow:glowing&&k>7?0.5:0},()=>{
         for (const s of [-1,1]) b.blade(curve(k/10),a+1.04*s,scale*(palm?0.23:0.146),palm?0.026:0.021,palm?-scale*0.143:0.018,
           glowing&&k>7?0x8affea:c,0.29,3);

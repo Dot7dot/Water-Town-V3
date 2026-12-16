@@ -68,7 +68,7 @@ export const BUILD_SPEC = {
 
 function windowAt(g, x, y, z, ry, w = 0.14, h = 0.16) {
   const grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.y = ry; g.add(grp);
-  rbox(grp, '#3a2a3a', w + 0.04, h + 0.04, 0.02, 0, -h / 2 - 0.02, 0, 0.01);
+  rbox(grp, '#4a3626', w + 0.04, h + 0.04, 0.02, 0, -h / 2 - 0.02, 0, 0.01);
   rbox(grp, '#ffcf7a', w, h, 0.03, 0, -h / 2, 0.005, 0.01, { emissive: '#ff9a2a', emissiveIntensity: 0.85 });
 }
 function door(g, x, z, ry, color = '#a8693f', h = 0.28) {

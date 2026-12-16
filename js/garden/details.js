@@ -2,7 +2,7 @@ import { Batch, polar, rng, tau, tint, v } from './geometry.js';
 import { tiledRoof } from './architecture.js';
 
 const turn = 2.39996;
-const oak=0x5a3a3e, dark=0x2a1a22, spruce=0x2f3f6b, teal=0x3a5a8a, brass=0xe0a53a, ivory=0xe8dcf5;
+const oak=0x7a5236, dark=0x3a2a20, spruce=0x2a6a5e, teal=0x2a8a86, brass=0xe0a53a, ivory=0xf2ecd4;
 const lamplight=0xffb04a;
 const ring = (b,p,r,w,c,n=32) => b.tube(Array.from({length:n+1},(_,i)=>polar(r,tau*i/n).add(p)),w,c,6);
 
@@ -34,11 +34,11 @@ function joinStatic(group,b) {
 function pediment(b,id) {
   const tower = id==='clocktower', house = id==='house2', tea = id==='teahouse';
   const [w,h,rise,clay,edge] = {
-    clocktower:[0.3,1.4,0.456,0x1f4f5a,0x3f8a8a],windmill:[0.3,1.15,0.424,0x6a2a4a,0xa04a6a],
-    house2:[0.82,1.3,0.589,0x3a2a6a,0x6a5aa8],teahouse:[0.78,0.56,0.427,0x1e2638,0x3a4a66],
+    clocktower:[0.3,1.4,0.456,0x2a6a62,0x4fa08a],windmill:[0.3,1.15,0.424,0x8a4a36,0xc0744a],
+    house2:[0.82,1.3,0.589,0x2a5e6e,0x5a9eaa],teahouse:[0.78,0.56,0.427,0x2a4038,0x4a6e5e],
   }[id];
   tiledRoof(b,w+0.103,h,rise,clay,edge);
-  const c = house?0x2a2440:tea?dark:oak;
+  const c = house?0x34605e:tea?dark:oak;
   for (let j=0;j<4;j++) {
     const a = j*tau/4;
     const at = (x,y,z=0) => polar(w+z,a,y).add(polar(x,a+tau/4));
@@ -95,7 +95,7 @@ export function sails() {
   for (let i=0;i<4;i++) {
     const a = i*tau/4+0.52;
     const at = (x,y,z=0)=>v(Math.cos(a)*x-Math.sin(a)*y,Math.sin(a)*x+Math.cos(a)*y,z);
-    b.grid(6,8,(u,t)=>at(0.136*u,0.166+t*0.352,0.036*Math.sin(Math.PI*u)),(u,t)=>t>0.84?0x6a2a4a:(u+t*3)%0.7<0.08?0x8a7a8a:0xd8cbd8);
+    b.grid(6,8,(u,t)=>at(0.136*u,0.166+t*0.352,0.036*Math.sin(Math.PI*u)),(u,t)=>t>0.84?0x3f7a4a:(u+t*3)%0.7<0.08?0xa09a80:0xf0ead4);
     for (let j=0;j<6;j++) b.tube([at(0,0.166+j*0.071,0.012),at(0.14,0.166+j*0.071,0.012)],0.009,oak,5);
     b.tube([at(0,0),at(0,0.539)],0.022,dark);
     b.tube([at(0.136,0.154),at(0.136,0.528)],0.012,oak);
@@ -289,7 +289,7 @@ function ground(b,id,def) {
     for (let i=0;i<7;i++) {
       const t = i*2.4;
       const h = (sea?0.116:0.058)+rand()*0.128;
-      const c = sea ? [0xe5668a,0xe88462,0x298787][j%3] : [0x2f5a3a,0x4a7a3a,0x6a8a3a][i%3];
+      const c = sea ? [0xe5668a,0xe88462,0x298787][j%3] : [0x3f7a3a,0x5a9a3a,0x88ae3a][i%3];
       const q = polar(0.084,t,h*0.57).add(p);
       b.weight = 0.3;
       const k = b.vertex(p,tint(c,0.41));
@@ -317,8 +317,9 @@ export function finishBuilding(group,def) {
     street(batch,id);
     ground(batch,id,def);
   }
-  // One twilight grade for every realm, then crooked fairy-tale tops.
-  batch.grade(def.realm==='sea'?0x7aa0ff:def.realm==='forest'?0x8fb08a:0xa08ac8,0.32,0.92);
+  // A light enchanted-forest grade per realm (teal under the sea), then
+  // crooked fairy-tale tops. The tints keep luminance, so nothing darkens.
+  batch.grade(def.realm==='sea'?0x90d0d8:def.realm==='forest'?0x98d4a0:0xa8d4b0,0.22,1);
   const top = CROOKED[id];
   if (top) batch.bend(top[0],{stretch:top[1],twist:top[2],lean:top[3],yaw:top[4]});
   group.add(batch.mesh());
