@@ -4,15 +4,19 @@ import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
 import { BUILDING_MAP } from './data.js';
 import { finishBuilding, sails } from './garden/details.js';
 import { cottage } from './garden/architecture.js';
+import { addInk, toon } from './garden/ink.js';
 export { buildPlant, buildWallPlant, STAGE_INDEX } from './garden/botany.js';
 export { rng } from './garden/geometry.js';
 
 /* ----------------------------------------------------------- helpers */
 const matCache = new Map();
+// Solid parts use banded comic shading; glass and water stay glossy.
 export function mat(color, opts = {}) {
   const key = color + JSON.stringify(opts);
   if (!matCache.has(key)) {
-    matCache.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0, ...opts }));
+    matCache.set(key, opts.transparent
+      ? new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0, ...opts })
+      : toon({ color, ...opts }));
   }
   return matCache.get(key);
 }
@@ -64,8 +68,8 @@ export const BUILD_SPEC = {
 
 function windowAt(g, x, y, z, ry, w = 0.14, h = 0.16) {
   const grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.y = ry; g.add(grp);
-  rbox(grp, '#ffffff', w + 0.04, h + 0.04, 0.02, 0, -h / 2 - 0.02, 0, 0.01);
-  rbox(grp, '#9fdcff', w, h, 0.03, 0, -h / 2, 0.005, 0.01, { emissive: '#3a6f9a', emissiveIntensity: 0.25 });
+  rbox(grp, '#3a2a3a', w + 0.04, h + 0.04, 0.02, 0, -h / 2 - 0.02, 0, 0.01);
+  rbox(grp, '#ffcf7a', w, h, 0.03, 0, -h / 2, 0.005, 0.01, { emissive: '#ff9a2a', emissiveIntensity: 0.85 });
 }
 function door(g, x, z, ry, color = '#a8693f', h = 0.28) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = ry; g.add(grp);
@@ -183,8 +187,10 @@ const BB = {
   lamp(g) {
     cyl(g, '#4a4a5a', 0.07, 0.09, 0.05, 0, 0, 0, 10);
     cyl(g, '#5a5a6a', 0.025, 0.03, 0.6, 0, 0, 0, 8);
-    const bulb = ball(g, '#fff3b0', 0.08, 0, 0.68, 0);
-    bulb.material = mat('#fff3b0', { emissive: '#ffd34d', emissiveIntensity: 0.9 });
+    // A captive will-o'-the-wisp instead of a bulb.
+    const bulb = ball(g, '#c8ffe8', 0.08, 0, 0.68, 0);
+    bulb.material = mat('#c8ffe8', { emissive: '#3dffb0', emissiveIntensity: 1.1 });
+    bulb.userData.flicker = { base: bulb.scale.clone() };
     cone(g, '#4a4a5a', 0.11, 0.08, 0, 0.74, 0, 8);
   },
   bench(g) {
@@ -363,6 +369,7 @@ export function buildBuilding(defId) {
     const group = new THREE.Group();
     BB[defId](group);
     finishBuilding(group,BUILDING_MAP[defId]);
+    addInk(group);
     templates.set(defId,group);
   }
   // Independent transforms and animation state, shared geometry/materials.

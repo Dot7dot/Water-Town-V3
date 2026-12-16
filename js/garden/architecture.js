@@ -1,7 +1,11 @@
 import { Batch, v, polar, tau, tint } from './geometry.js';
+import { addInk } from './ink.js';
 
-const oak = 0x84442b, walnut = 0x532e24, honey = 0xc17a43;
-const plaster = 0xffeac2, butter = 0xfff3ce, blue = 0x227784, gold = 0xffbd45;
+// Witch-hut palette: soot-dark timber, lavender plaster, violet shingles
+// and lamplit amber windows.
+const oak = 0x4a2e34, walnut = 0x26161e, honey = 0x7a5a5e;
+const plaster = 0xb8a6cc, butter = 0xffe0a0, blue = 0x3a2f6b, gold = 0xffbd45;
+const lamplight = 0xffb04a;
 
 // Build each face in its own local coordinates. Keep the old 0.36 wall
 // offset and 0.55 height so stored climbing plants still attach correctly.
@@ -25,18 +29,18 @@ function facade(b, side) {
     const arc = Array.from({length:17}, (_,i)=> at(Math.cos(i*Math.PI/16)*0.125,0.315+Math.sin(i*Math.PI/16)*0.125,0.029));
     b.tube([at(0.125,0.036,0.029),...arc,at(-0.125,0.036,0.029)],0.021,oak,8);
     b.oval(at(0,0.322,0.038),0.056,0.056,0.009,gold,14);
-    b.oval(at(0,0.322,0.045),0.044,0.044,0.008,0x8de0e6,14);
+    b.with({glow:0.9},()=>b.oval(at(0,0.322,0.045),0.044,0.044,0.008,lamplight,14));
     b.oval(at(0.071,0.176,0.06),0.016,0.016,0.019,gold);
     for (const s of [-1,1]) {
-      block(s*0.227,0.316,0.031,0.055,0.093,0.057,0xffbc3c);
+      b.with({glow:0.9},()=>block(s*0.227,0.316,0.031,0.055,0.093,0.057,0xffc04a));
       for (const y of [0.265,0.367]) block(s*0.227,y,0.031,0.069,0.017,0.073,walnut);
     }
     block(0,0.029,0.052,0.34,0.058,0.151,0xd9bc92);
   } else {
     block(0,0.31,0.009,0.296,0.27,0.031,walnut);
-    block(0,0.31,0.019,0.257,0.225,0.02,0x67acbc);
+    b.with({glow:0.85},()=>block(0,0.31,0.019,0.257,0.225,0.02,lamplight));
     for (const s of [-1,1]) {
-      block(s*0.068,0.365,0.029,0.108,0.085,0.005,0xffca77);
+      b.with({glow:1},()=>block(s*0.068,0.365,0.029,0.108,0.085,0.005,0xffd68a));
       block(s*0.21,0.314,0.01,0.107,0.254,0.028,blue);
       for (let i=-3;i<=3;i++) block(s*0.21,0.315+i*0.031,0.026,0.085,0.014,0.014,0x4caea4);
     }
@@ -45,7 +49,7 @@ function facade(b, side) {
     block(0,0.176,0.04,0.36,0.036,0.102,honey);
     for (let i=-4;i<=4;i++) {
       b.oval(at(i*0.036,0.213,0.07),0.032,0.034,0.033,i%2 ? 0x519439 : 0x739d26,6);
-      b.oval(at(i*0.036,0.247+0.012*Math.sin(i*2),0.074),0.023,0.021,0.023,i%3 ? 0xf94a30 : gold,6);
+      b.with({glow:0.5},()=>b.oval(at(i*0.036,0.247+0.012*Math.sin(i*2),0.074),0.023,0.021,0.023,i%3 ? 0xd85aff : 0x8affd8,6));
     }
   }
 }
@@ -73,7 +77,7 @@ export function tiledRoof(b,edge,base,height,clay,ridge) {
 }
 
 function roof(b) {
-  tiledRoof(b,0.479,0.558,0.46,0xed6041,0xff8a54);
+  tiledRoof(b,0.479,0.558,0.46,0x5b3a8c,0x8a5cc4);
   // Gabled dormer with a round loft light.
   b.box(v(0,0.738,0.275),0.241,0.184,0.166,plaster);
   for (const s of [-1,1]) {
@@ -82,13 +86,17 @@ function roof(b) {
     b.tube([v(0,0.95,0.39),v(s*0.17,0.794,0.39)],0.019,butter);
   }
   b.oval(v(0,0.786,0.36),0.082,0.082,0.011,oak,16);
-  b.oval(v(0,0.786,0.369),0.064,0.064,0.009,0xffc353,16);
+  b.with({glow:0.9},()=>b.oval(v(0,0.786,0.369),0.064,0.064,0.009,lamplight,16));
   b.box(v(0,0.786,0.377),0.133,0.01,0.01,butter);
   b.box(v(0,0.786,0.377),0.01,0.133,0.01,butter);
   for (let i=0;i<7;i++) {
-    b.box(v(0.218,0.751+i*0.046,-0.16),0.114,0.048,0.115,i%2 ? 0xb45733 : 0xd47242);
+    b.box(v(0.218,0.751+i*0.046,-0.16),0.114,0.048,0.115,i%2 ? 0x4a3a4a : 0x5e4a5a);
   }
-  b.box(v(0.218,1.06,-0.16),0.156,0.041,0.158,0xffdfad);
+  b.box(v(0.218,1.06,-0.16),0.156,0.041,0.158,0x7a6a7a);
+  // A wisp of green witch-fire curls from the chimney.
+  b.with({glow:1},()=>{
+    for (let i=0;i<4;i++) b.oval(v(0.218+0.02*Math.sin(i*1.7),1.12+i*0.06,-0.16+0.015*i),0.04-i*0.007,0.035-i*0.005,0.04-i*0.007,0x7dffb0,8);
+  });
   b.box(v(0.218,1.084,-0.16),0.092,0.013,0.092,walnut);
 }
 
@@ -100,7 +108,9 @@ export function cottage() {
     b.box(v(0,0.026,0),0.786,0.052,0.786,0x9e8261);
     for (let i=0;i<4;i++) facade(b,i);
     roof(b);
-    house = b.mesh();
+    // Above the eaves the roof stretches into a crooked witch's hat.
+    b.bend(0.56,{stretch:1.55,twist:0.55,lean:0.42,yaw:0.4});
+    house = addInk(b.mesh());
   }
   return house.clone();
 }
