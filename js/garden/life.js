@@ -38,8 +38,8 @@ function koi(index, clock) {
 
 function egret() {
   const bird = new T.Group();
-  // Night ravens with ember eyes circle the island.
-  const b = new Batch(), white = 0x3a2e4a, dark = 0x160f1e;
+  // Ravens with ember eyes circle the island.
+  const b = new Batch(), white = 0x2e3c38, dark = 0x16201c;
   b.oval(v(0,0,0), 0.16,0.055,0.06,white);
   b.tube([v(0.08,0,0),v(0.14,0.042,0),v(0.22,0.046,0)], t => 0.033 - 0.014*t,white);
   b.oval(v(0.23,0.046,0),0.04,0.03,0.034,white);
@@ -70,7 +70,7 @@ export class LakeLife {
   constructor() {
     const rnd = rng('petals');
     this.group.add(...this.fish, ...this.flock);
-    this.petals = new T.InstancedMesh(new T.SphereGeometry(0.032,5,3), new T.MeshBasicMaterial({color:0xe8b8ff}), 72);
+    this.petals = new T.InstancedMesh(new T.SphereGeometry(0.032,5,3), new T.MeshBasicMaterial({color:0xe6ffd0}), 72);
     this.petals.frustumCulled = false;
     this.group.add(this.petals);
     this.seeds = Array.from({ length: this.petals.count }, () => [rnd(),rnd(),rnd()]);

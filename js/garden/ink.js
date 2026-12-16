@@ -9,13 +9,13 @@
 // from smoothed normals the first time the mesh is inked.
 import * as T from '../../vendor/three.module.min.js';
 
-export const INK = '#1a1020';
+export const INK = '#14241c';
 export const INK_LAYER = 1;
 
 export const inkUniforms = {
   inkColor: { value: new T.Color(INK) },
   inkScreen: { value: new T.Vector2(800, 800) }, // drawing buffer size in pixels
-  inkSize: { value: 2.6 },                       // line width in drawing buffer pixels
+  inkSize: { value: 1.6 },                       // line width in drawing buffer pixels
   inkBias: { value: 0.012 },                     // view-space depth offset (world units)
 };
 
@@ -127,9 +127,9 @@ export function addInk(root, { weight = 1, swim = null } = {}) {
   return root;
 }
 
-// Three tones per light: shadowed, half-lit and lit, with the hemisphere fill
-// kept smooth so dark sides never go flat black.
-const gradient = new T.DataTexture(new Uint8Array([72, 155, 255]), 3, 1, T.RedFormat);
+// Three tones per light: shadowed, half-lit and lit. The bands are kept
+// high and the hemisphere fill smooth, so shaded sides stay bright and clear.
+const gradient = new T.DataTexture(new Uint8Array([135, 205, 255]), 3, 1, T.RedFormat);
 gradient.minFilter = gradient.magFilter = T.NearestFilter;
 gradient.generateMipmaps = false;
 gradient.needsUpdate = true;

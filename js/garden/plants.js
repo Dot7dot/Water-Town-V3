@@ -1,10 +1,10 @@
 import * as T from '../../vendor/three.module.min.js';
 import { Batch, v, polar, tau, tint, color } from './geometry.js';
 
-// Twilight foliage: black-teal, deep violet and moss, lit at the tips.
-const pine = [0x0c1f22, 0x1d3f3c, 0x3a6a55, 0x7aa86a];
-const apple = [0x170f2a, 0x2e1f4a, 0x4e3474, 0x8a62b0];
-const hedge = [0x10202a, 0x22384a, 0x3a5a6a, 0x7a9aa0];
+// Enchanted foliage: deep forest green, teal-green and moss, lit at the tips.
+const pine = [0x14392e, 0x2a5e44, 0x4f8a52, 0x9ac46a];
+const apple = [0x10393a, 0x1f6058, 0x3a8a70, 0x7cc4a0];
+const hedge = [0x18402c, 0x2e6a3c, 0x52924a, 0x9cc462];
 
 export class Plants {
   wood = new Batch();
@@ -46,7 +46,7 @@ export class Plants {
     const path = curve.getPoints(points.length * 3);
     this.wood.tube(path,
       (t, a) => (tip + (radius - tip) * (1 - t) ** 1.3) * (1 + 0.1 * Math.sin(4 * a + t * 9) + 0.08 * this.rand()),
-      (t, a) => tint(0x2c1c26, 0.62 + 0.35 * Math.sin(a * 7 + t * 4) + this.rand() * 0.43), sides);
+      (t, a) => tint(0x4a3426, 0.62 + 0.35 * Math.sin(a * 7 + t * 4) + this.rand() * 0.43), sides);
   }
 
   // A small orchard frames the rear edge. Keep branches clear of the
@@ -66,17 +66,17 @@ export class Plants {
       for (let j=0;j<2;j++) {
         const fruit = polar(size*(0.85+rnd()*0.24),a+j*1.26-0.46,-size*rnd()*0.7).add(tip);
         const s = 0.031*height;
-        this.wood.tube([tip,fruit],0.004,0x2c1c26,4);
+        this.wood.tube([tip,fruit],0.004,0x4a3426,4);
         // Poison apples glow from within.
         this.leaves.with({glow:0.6},()=>this.leaves.oval(fruit,s,s,s,j ? 0x9dff4a : 0xc04aff,8));
-        this.blade(fruit.clone().add(v(0,s,0)),a,s*1.8,s*0.67,s*0.71,0x2e1f4a);
+        this.blade(fruit.clone().add(v(0,s,0)),a,s*1.8,s*0.67,s*0.71,0x2e6a3a);
       }
     }
   }
 
   daisy(p, height, c) {
     const end = p.clone().add(v(this.rand()*0.032,height,0));
-    this.wood.tube([p,end],0.0055,0x2f4a2e,4);
+    this.wood.tube([p,end],0.0055,0x3f6e32,4);
     this.leaves.with({glow:0.45},()=>{
       for (let k=0;k<7;k++) {
         const a = k*tau/7;
@@ -94,12 +94,12 @@ export class Plants {
       return p.clone().add(polar(0.03+0.025*Math.cos(i*1.36)-0.12*h,yaw,-h))
         .add(polar(0.055*Math.sin(i*0.9+len*13),yaw+tau/4));
     });
-    this.wood.tube(path,0.009,0x2e2a22,4);
+    this.wood.tube(path,0.009,0x4a5a2e,4);
     path.forEach((point,i)=>{
       for (const side of [-1,1]) {
         const w = (0.05+rnd()*0.07)*(1-i/16);
         this.blade(point,yaw+side*(0.6+rnd()*0.74),w,w*0.54,-0.075,
-          tint(rnd()>0.5 ? 0x3a6a3a : 0x5a7a3a,0.73+rnd()*0.51),0.2,0.4);
+          tint(rnd()>0.5 ? 0x4a8a3a : 0x7aa23a,0.73+rnd()*0.51),0.2,0.4);
       }
     });
   }
@@ -128,10 +128,10 @@ export class Plants {
 
   // Glowcaps sprouting from the banks.
   glowcap(p, s) {
-    this.wood.tube([p, p.clone().add(v(0, s, 0))], s * 0.12, 0xe6dcf5, 5);
+    this.wood.tube([p, p.clone().add(v(0, s, 0))], s * 0.12, 0xf0ead6, 5);
     this.leaves.with({glow:0.7},()=>{
       this.leaves.grid(10, 4, (u, t) => polar(s * 0.55 * Math.sin(t * tau / 4), u * tau, s * (1 + 0.4 * Math.cos(t * tau / 4))).add(p),
-        (u, t) => tint(0x6a3fb5, 1.3 - 0.5 * t));
+        (u, t) => tint(0x2f8a9a, 1.3 - 0.5 * t));
       this.leaves.oval(p.clone().add(v(0, s, 0)), s * 0.5, s * 0.08, s * 0.5, 0x8ffff0, 8);
     });
   }
@@ -142,7 +142,7 @@ export class Plants {
       const a = j * 2.4 + rand();
       const w = rand();
       this.blade(p, a, h * (0.18 + w * 0.7), h * 0.075, h * (1.28 - w) * (rand() * 0.55 + 0.55),
-        tint(j % 3 === 0 ? 0x6aa07a : 0x3f7a4a, rand() * 0.7 + 0.58), 0.2, 0.28);
+        tint(j % 3 === 0 ? 0x8cba4a : 0x4f8a3a, rand() * 0.7 + 0.58), 0.2, 0.28);
     }
   }
 

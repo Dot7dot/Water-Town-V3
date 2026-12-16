@@ -3,8 +3,9 @@ import { v, rng } from './geometry.js';
 import { LAKE } from './island.js';
 import { INK_LAYER } from './ink.js';
 
-// Twilight over the far shore: a violet sky with a rising moon, dark
-// ridges of spiky forest, crooked villages with lit windows and violet mist.
+// Golden hour over the far shore: a soft teal sky with a pale day moon,
+// ridges of spiky green forest, crooked villages with lit windows and
+// green-teal mist.
 // The texture is generated once and sampled again below the waterline.
 function mountains() {
   const canvas = document.createElement('canvas');
@@ -16,24 +17,24 @@ function mountains() {
     g.addColorStop(0, a); g.addColorStop(1, b);
     return g;
   };
-  ctx.fillStyle = gradient(0, '#2a2258', '#f2a88c');
+  ctx.fillStyle = gradient(0, '#8ed2cc', '#fff0cc');
   ctx.fillRect(0, 0, w, h);
   const sun = ctx.createRadialGradient(1370, 150, 20, 1370, 150, 680);
-  sun.addColorStop(0, '#ffe8d0b0'); sun.addColorStop(1, '#ffd8c000');
+  sun.addColorStop(0, '#fff8dcc0'); sun.addColorStop(1, '#fff4d000');
   ctx.fillStyle = sun;
   ctx.fillRect(0, 0, w, h);
-  // Stars, then a large moon with soft craters and a dark comic rim.
+  // Faint sparkles, then a pale day moon with soft craters and an ink rim.
   for (let i=0;i<220;i++) {
-    ctx.fillStyle = `rgba(255,248,230,${0.25+rnd()*0.6})`;
+    ctx.fillStyle = `rgba(255,255,240,${0.08+rnd()*0.22})`;
     ctx.fillRect(rnd()*w, rnd()*150, 1+rnd()*1.6, 1+rnd()*1.6);
   }
-  ctx.fillStyle = '#1a1020';
-  ctx.beginPath(); ctx.arc(1370,108,47,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#4a7a70';
+  ctx.beginPath(); ctx.arc(1370,108,46,0,Math.PI*2); ctx.fill();
   const moon = ctx.createRadialGradient(1358,96,6,1370,108,44);
-  moon.addColorStop(0,'#fffbe8'); moon.addColorStop(1,'#f4d9a8');
+  moon.addColorStop(0,'#fffff4'); moon.addColorStop(1,'#e8f2dc');
   ctx.fillStyle = moon;
   ctx.beginPath(); ctx.arc(1370,108,44,0,Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#e2c494';
+  ctx.fillStyle = '#d8e6d0';
   for (const [x,y,r] of [[1352,96,9],[1386,120,7],[1380,92,5],[1360,124,4]]) { ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill(); }
   // Sunlit cloud banks and a distant settlement across the water.
   for (let i=0;i<36;i++) {
@@ -41,9 +42,9 @@ function mountains() {
     for (let j=0;j<26;j++) {
       const r = 9+rnd()*41, u = x+rnd()*185, v = y+rnd()*19;
       const cloud = ctx.createRadialGradient(u,v,0,u,v,r);
-      cloud.addColorStop(0,'#e8c8ff40');
-      cloud.addColorStop(0.8,'#d8b8f020');
-      cloud.addColorStop(1,'#d8b8f000');
+      cloud.addColorStop(0,'#ffffff4a');
+      cloud.addColorStop(0.8,'#f4fff626');
+      cloud.addColorStop(1,'#f4fff600');
       ctx.fillStyle = cloud;
       ctx.beginPath();
       ctx.arc(u,v,r,0,Math.PI*2);
@@ -63,7 +64,7 @@ function mountains() {
         start = end;
       }
     }
-    ctx.fillStyle = gradient(90 + 18 * k, ['#8a7ab8','#64589a','#45507e','#2c3a5e','#1c2640'][k], '#b9a2d0');
+    ctx.fillStyle = gradient(90 + 18 * k, ['#9ccac2','#78b2a4','#5ea086','#428466','#2c6a50'][k], '#cfe8d8');
     for (let x = 0; x < w; x++) {
       const edge = Math.abs(x / w * 2 - 1);
       const y = 221 + 46 * k - edge * (38 + k * 26) + ridge[x] * 0.49;
@@ -76,35 +77,35 @@ function mountains() {
         ctx.fillRect(x - size / 2, y - tree * (1.4 - j / 5), Math.max(1, size), tree * 0.23);
       }
     }
-    ctx.fillStyle = gradient(60 + k * 38, '#d8c0ff00', '#c8a8e890');
+    ctx.fillStyle = gradient(60 + k * 38, '#e4f6ee00', '#d8f0e490');
     ctx.fillRect(0, 0, w, h);
   }
   const village = (x,y,size,mill) => {
     ctx.save();
     ctx.translate(x,y);
     ctx.scale(size,size);
-    ctx.fillStyle = '#2a2e4a';
+    ctx.fillStyle = '#4a7a62';
     ctx.beginPath(); ctx.ellipse(0,0,153,12,0,0,Math.PI*2); ctx.fill();
     for (let k=0;k<51;k++) {
       const u = (rnd()-0.5)*263, r = 3+rnd()*11;
-      ctx.fillStyle = ['#252a44','#30345a','#3a3a62','#2a3a52'][k%4];
+      ctx.fillStyle = ['#3e6e56','#4a7e5e','#5a8a5c','#3a6a5e'][k%4];
       ctx.beginPath(); ctx.ellipse(u,-5-rnd()*12,r,r*(1+rnd()),0,0,Math.PI*2); ctx.fill();
     }
     for (let k=0;k<11;k++) {
       const u = k ? (rnd()-0.5)*175 : 0, v = k ? -2-rnd()*10 : -16;
       const r = k ? 9+rnd()*6 : 14, h = k ? r : 52;
-      ctx.fillStyle = '#5a4a6a';
+      ctx.fillStyle = '#e0d2ac';
       ctx.fillRect(u-r,v-h,r*2,h);
       ctx.fillStyle = '#ffd27a';
       ctx.fillRect(u-3,v-h+4,6,7);
-      ctx.fillStyle = k%3 ? '#3a2a5a' : '#2a2040';
+      ctx.fillStyle = k%3 ? '#2f6a66' : '#6a4f7a';
       const lean = (rnd()-0.5)*r;
       ctx.beginPath();ctx.moveTo(u-r-3,v-h);ctx.lineTo(u+lean,v-h-2*r);ctx.lineTo(u+r+3,v-h);ctx.fill();
       if (!k && mill) {
         ctx.save(); ctx.translate(0,v-h+7); ctx.rotate(0.51);
         for (let blade=0;blade<4;blade++) {
-          ctx.fillStyle = '#b8a8c8'; ctx.fillRect(0,8,8,29);
-          ctx.fillStyle = '#3a2a3a'; ctx.fillRect(0,0,2,38);
+          ctx.fillStyle = '#f2ead2'; ctx.fillRect(0,8,8,29);
+          ctx.fillStyle = '#6a4a32'; ctx.fillRect(0,0,2,38);
           ctx.rotate(Math.PI/2);
         }
         ctx.restore();
@@ -114,7 +115,7 @@ function mountains() {
   };
   village(480,361,0.72,false);
   village(1610,363,0.85,true);
-  ctx.fillStyle = gradient(228,'#e8d0ff00','#c8b0e8c2');
+  ctx.fillStyle = gradient(228,'#ecfff400','#d8f2e6c2');
   ctx.fillRect(0,228,w,h-228);
   // Will-o'-the-wisps drifting over the far shore.
   for (let i=0;i<40;i++) {
@@ -158,7 +159,7 @@ const waterShader = `
     float fog = mist(vec2(x*8.+t*.23, uv.y*26.));
     if (d < 0.) {
       vec3 c = texture2D(clouds,sky).rgb;
-      c = mix(c,vec3(.84,.74,.98),smoothstep(.32,.76,fog)*.4);
+      c = mix(c,vec3(.93,.99,.95),smoothstep(.32,.76,fog)*.42);
       gl_FragColor=vec4(c,1.);
       return;
     }
@@ -181,20 +182,20 @@ const waterShader = `
     vec2 q = (coord-shore.xy)/shore.zw;
     float edge = pow(pow(abs(q.x),2.6)+pow(abs(q.y),2.6),1./2.6);
     float near = 1.-smoothstep(.86,1.48,edge + wave.x*5.);
-    vec3 deep = mix(vec3(.36,.5,.86),vec3(.07,.1,.36),smoothstep(.1,.86,d));
-    vec3 lake = mix(deep, vec3(.05,.42,.5),near*.45);
+    vec3 deep = mix(vec3(.4,.82,.78),vec3(.05,.38,.44),smoothstep(.1,.86,d));
+    vec3 lake = mix(deep, vec3(.06,.46,.44),near*.4);
     vec3 distant = texture2D(clouds,clamp(sky+wave*vec2(1.,2.),0.,1.)).rgb;
     float m = mist(vec2(x*7.+wave.x*4.,uv.y*13.+wave.y*6.)+t*.1);
     lake = mix(lake, distant, exp(-d*7.6));
     lake += (m-.51)*.23+(n-.92)*.046+(s-.5)*.048;
-    lake = mix(lake,vec3(.8,.72,.96),smoothstep(.43,.79,m)*exp(-d*3.1)*.84);
+    lake = mix(lake,vec3(.93,.99,.96),smoothstep(.43,.79,m)*exp(-d*3.1)*.84);
     lake *= .79+.21*smoothstep(.75,1.21,edge);
     vec4 mirror = texture2D(reflection,vec2(uv.x,1.-uv.y)+wave*vec2(.64,1.));
     vec3 bounced = pow(mirror.rgb,vec3(.48)) * vec3(.69,.78,.8) + vec3(.014,.046,.08);
     lake = mix(lake,bounced,mirror.a*.33);
     float light = exp(-abs(x-.70+n*.032)*6.);
     float glint = smoothstep(.79,.97,s*.88+n*.13)*smoothstep(.95,1.29,n);
-    lake += vec3(1.,.9,.78)*(light*(.13+glint*2.2)+glint*.49)*(.97-mirror.a*.64);
+    lake += vec3(1.,.96,.8)*(light*(.13+glint*2.2)+glint*.49)*(.97-mirror.a*.64);
     // Magical glow: drifting motes of light in the water near the island.
     float motes = smoothstep(.9,.985,noise(p*11.+vec2(t*2.,-t)))*smoothstep(.82,.98,noise(p*3.-t));
     lake += vec3(.35,1.,.85)*motes*(.55+near*.8);

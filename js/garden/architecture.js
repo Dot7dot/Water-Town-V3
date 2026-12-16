@@ -1,10 +1,10 @@
 import { Batch, v, polar, tau, tint } from './geometry.js';
 import { addInk } from './ink.js';
 
-// Witch-hut palette: soot-dark timber, lavender plaster, violet shingles
-// and lamplit amber windows.
-const oak = 0x4a2e34, walnut = 0x26161e, honey = 0x7a5a5e;
-const plaster = 0xb8a6cc, butter = 0xffe0a0, blue = 0x3a2f6b, gold = 0xffbd45;
+// Witch-hut palette: warm timber, cream plaster, deep forest-green shingles,
+// teal shutters and lamplit amber windows.
+const oak = 0x6e4630, walnut = 0x3a2618, honey = 0x9a7048;
+const plaster = 0xeae0c4, butter = 0xffe6a8, blue = 0x2a6a68, gold = 0xffbd45;
 const lamplight = 0xffb04a;
 
 // Build each face in its own local coordinates. Keep the old 0.36 wall
@@ -77,7 +77,7 @@ export function tiledRoof(b,edge,base,height,clay,ridge) {
 }
 
 function roof(b) {
-  tiledRoof(b,0.479,0.558,0.46,0x5b3a8c,0x8a5cc4);
+  tiledRoof(b,0.479,0.558,0.46,0x2e6a58,0x4f9a7c);
   // Gabled dormer with a round loft light.
   b.box(v(0,0.738,0.275),0.241,0.184,0.166,plaster);
   for (const s of [-1,1]) {
@@ -90,9 +90,9 @@ function roof(b) {
   b.box(v(0,0.786,0.377),0.133,0.01,0.01,butter);
   b.box(v(0,0.786,0.377),0.01,0.133,0.01,butter);
   for (let i=0;i<7;i++) {
-    b.box(v(0.218,0.751+i*0.046,-0.16),0.114,0.048,0.115,i%2 ? 0x4a3a4a : 0x5e4a5a);
+    b.box(v(0.218,0.751+i*0.046,-0.16),0.114,0.048,0.115,i%2 ? 0x7a6a56 : 0x8e7c66);
   }
-  b.box(v(0.218,1.06,-0.16),0.156,0.041,0.158,0x7a6a7a);
+  b.box(v(0.218,1.06,-0.16),0.156,0.041,0.158,0xa89a84);
   // A wisp of green witch-fire curls from the chimney.
   b.with({glow:1},()=>{
     for (let i=0;i<4;i++) b.oval(v(0.218+0.02*Math.sin(i*1.7),1.12+i*0.06,-0.16+0.015*i),0.04-i*0.007,0.035-i*0.005,0.04-i*0.007,0x7dffb0,8);

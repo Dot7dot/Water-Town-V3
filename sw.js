@@ -1,6 +1,6 @@
 // V3 shares a GitHub Pages origin with earlier games. Keep caches separate.
 const PREFIX = 'water-town-v3-';
-const VERSION = PREFIX + '3';
+const VERSION = PREFIX + '4';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './css/garden.css',
   './vendor/three.module.min.js', './vendor/RoundedBoxGeometry.js', './vendor/animate.min.css', './vendor/yuji.woff',

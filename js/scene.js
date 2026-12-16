@@ -12,26 +12,26 @@ import { GRID, PLANT_MAP, BUILDING_MAP } from './data.js';
 import { buildPlant, buildBuilding, buildWallPlant, BUILD_SPEC, warnSprite, mat, STAGE_INDEX } from './models.js';
 import { buildIndex, terrainAt, plantStage, plantStatus, landRect, nextLandCells, realmOf } from './game.js';
 
-// Look of each realm: a twilight fantasy sky, moonlit warm key light,
-// violet fill, magical water, mossy tiles and the floating base.
+// Look of each realm: a bright enchanted-forest sky, warm golden key light,
+// green-teal fill, magical teal water, mossy tiles and the floating base.
 const TOWN_ANGLE = 0.67, TOWN_ELEVATION = 0.602;
 const THEMES = {
   town: {
-    sky: ['#2c2456', '#6a4f8f', '#f0a888'], hemi: ['#d2caff', '#6a5a78', 1.8], sun: ['#ffdcb8', 2.35],
-    water: { color: '#3fb8c8', emissive: '#4a3fc0', opacity: 0.9 }, bed: '#2a3f6a',
-    G: ['#76a35c', '#6c9954'], Gm: ['#559563', '#4f8e5d'], S: ['#dcc89e', '#d3bf93'], Sm: ['#c2b08c', '#baa884'],
-    cloud: '#d8c8ff', life: false,
+    sky: ['#8fd4cc', '#c8ecdc', '#fff4d8'], hemi: ['#e6fff2', '#b0a47a', 1.95], sun: ['#fff0d2', 2.8],
+    water: { color: '#3fc8c0', emissive: '#16908a', opacity: 0.9 }, bed: '#2f6f6a',
+    G: ['#8cc45a', '#80b852'], Gm: ['#62b45e', '#5aac57'], S: ['#e6d2a0', '#dec994'], Sm: ['#cdb88c', '#c5b084'],
+    cloud: '#eafff4', life: false,
   },
   forest: {
-    sky: ['#2a2350', '#5a4a82', '#e09a86'], hemi: ['#d0ffe8', '#4a4a58', 1.7], sun: ['#ffd8a8', 2.05],
-    water: { color: '#2fb8a5', emissive: '#2a5fa8', opacity: 0.9 }, bed: '#1f4a5a',
-    G: ['#4e8c52', '#47854a'], Gm: ['#3d7c4c', '#387546'], S: ['#bab2a4', '#b0a898'], Sm: ['#a29a88', '#9a9280'],
-    cloud: '#c8b8ff', life: false,
+    sky: ['#7cc8b0', '#c0e8cc', '#fff0d0'], hemi: ['#e0fff0', '#8f9a68', 1.9], sun: ['#ffecc8', 2.5],
+    water: { color: '#2fbba2', emissive: '#12806e', opacity: 0.9 }, bed: '#2a6258',
+    G: ['#64aa54', '#5ca14d'], Gm: ['#4c9a50', '#469249'], S: ['#d2c6a6', '#c8bc9a'], Sm: ['#b6aa8a', '#aea282'],
+    cloud: '#e2fff0', life: false,
   },
   sea: {
-    sky: ['#3a7fbf', '#183e7a', '#070f2f'], hemi: ['#b8e8ff', '#1a2f6a', 1.35], sun: ['#c8f0ff', 1.55],
-    water: { color: '#102a6a', emissive: '#3a1f8a', opacity: 0.86 }, bed: '#0a1435',
-    G: ['#7f8bb3', '#7683ab'], Gm: ['#6a76a3', '#63709c'], S: ['#e2d2b0', '#dacaa4'], Sm: ['#ccbb94', '#c4b38b'],
+    sky: ['#8ee6ea', '#2aa6c0', '#0c4a6a'], hemi: ['#c8f8ff', '#2a6a80', 1.5], sun: ['#d4fbff', 1.8],
+    water: { color: '#145a80', emissive: '#0a5a70', opacity: 0.86 }, bed: '#0a2a40',
+    G: ['#88aaae', '#80a2a6'], Gm: ['#709a9e', '#689296'], S: ['#eedfb4', '#e6d6a8'], Sm: ['#d6c698', '#cebe8f'],
     cloud: '#ffffff', life: true,
   },
 };
@@ -77,7 +77,7 @@ export class CityScene {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.15;
     container.appendChild(this.renderer.domElement);
     this.canvas = this.renderer.domElement;
 
@@ -110,7 +110,7 @@ export class CityScene {
     sun.shadow.bias = -0.00018; sun.shadow.normalBias = 0.009;
     sun.shadow.radius = 3;
     this.scene.add(sun);
-    this.scene.add(new THREE.AmbientLight('#b8b0ff', 0.22));
+    this.scene.add(new THREE.AmbientLight('#e0fff0', 0.3));
 
     this.world = new THREE.Group(); this.scene.add(this.world);
     this.tiles = new THREE.Group(); this.world.add(this.tiles);
@@ -509,13 +509,14 @@ export class CityScene {
     this.camera.lookAt(this.target);
   }
 
-  // Keep the linework a constant, bold screen width; ease it slightly
-  // thinner when the whole island is in view so small plants stay legible.
+  // Keep the linework a constant, crisp screen width; ease it slightly
+  // thinner when the whole island is in view so small plants stay legible,
+  // and never let it grow past the base width when zoomed in.
   updateInk() {
     const { width, height } = this.renderer.domElement;
     inkUniforms.inkScreen.value.set(width, height);
     const perUnit = (this.height || height) / (this.viewH / this.zoom);
-    inkUniforms.inkSize.value = 2.6 * this.renderer.getPixelRatio() * THREE.MathUtils.clamp(Math.sqrt(perUnit / 70), 0.62, 1.15);
+    inkUniforms.inkSize.value = 1.6 * this.renderer.getPixelRatio() * THREE.MathUtils.clamp(Math.sqrt(perUnit / 70), 0.68, 1);
   }
 
   mapView(wall = false) {
@@ -976,9 +977,10 @@ export function thumbnail(kind, id, growth) {
     thumbR.shadowMap.type = THREE.PCFSoftShadowMap;
     thumbR.outputColorSpace = THREE.SRGBColorSpace;
     thumbR.toneMapping = THREE.ACESFilmicToneMapping;
+    thumbR.toneMappingExposure = 1.15;
     thumbScene = new THREE.Scene();
-    thumbScene.add(new THREE.HemisphereLight('#f0eaff', '#b8a0c0', 1.7));
-    const d = new THREE.DirectionalLight('#ffe8d0', 2.1);
+    thumbScene.add(new THREE.HemisphereLight('#f2fff6', '#c8c0a0', 1.85));
+    const d = new THREE.DirectionalLight('#fff0d6', 2.45);
     d.position.set(5,7,3);
     d.castShadow = true;
     Object.assign(d.shadow.camera,{left:-2,right:2,top:2,bottom:-2,near:1,far:19});
@@ -1035,7 +1037,7 @@ export function thumbnail(kind, id, growth) {
   // Same linework, sized for the small collection cards.
   const screen = inkUniforms.inkScreen.value.clone(), size = inkUniforms.inkSize.value;
   inkUniforms.inkScreen.value.set(204, 204);
-  inkUniforms.inkSize.value = 3.4;
+  inkUniforms.inkSize.value = 2.1;
   thumbR.render(thumbScene, thumbCam);
   inkUniforms.inkScreen.value.copy(screen);
   inkUniforms.inkSize.value = size;
