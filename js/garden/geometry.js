@@ -1,6 +1,7 @@
 // Static scenery is assembled directly into indexed vertex-colour buffers.
 // One batch per material / interactive landmark, independent of detail count.
 import * as T from '../../vendor/three.module.min.js';
+import { glowing, toon } from './ink.js';
 
 export const v = (x, y, z) => new T.Vector3(x, y, z);
 export const tau = 2 * Math.PI;
@@ -14,19 +15,78 @@ export function color(c) {
 export const tint = (c, light) => color(c).clone().multiplyScalar(light);
 
 export function surface() {
-  return new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  return glowing(toon({ vertexColors: true, side: T.DoubleSide }));
 }
 
 export class Batch {
   positions = [];
   colors = [];
   indices = [];
+  inks = [];    // per vertex: outline direction (0 = use the normal) and line weight
+  glows = [];   // per vertex: self-illumination of the vertex colour
+  weight = 1;
+  glow = 0;
+
+  get verts() { return this.positions.length / 3; }
 
   vertex(p, c) {
     const shade = color(c);
     this.colors.push(shade.r, shade.g, shade.b);
     this.positions.push(p.x, p.y, p.z);
+    this.inks.push(0, 0, 0, this.weight);
+    this.glows.push(this.glow);
     return this.positions.length / 3 - 1;
+  }
+
+  // Outline directions from the centroid of a part: in-plane for thin
+  // leaves and petals, outward for closed shapes such as ovals and boxes.
+  spread(start, end = this.verts) {
+    if (end - start < 2) return;
+    const P = this.positions;
+    let cx = 0, cy = 0, cz = 0;
+    for (let i = start; i < end; i++) { cx += P[i*3]; cy += P[i*3+1]; cz += P[i*3+2]; }
+    const n = end - start;
+    cx /= n; cy /= n; cz /= n;
+    for (let i = start; i < end; i++) {
+      const x = P[i*3]-cx, y = P[i*3+1]-cy, z = P[i*3+2]-cz;
+      const l = Math.hypot(x, y, z);
+      if (l < 1e-7) continue;
+      this.inks[i*4] = x/l; this.inks[i*4+1] = y/l; this.inks[i*4+2] = z/l;
+    }
+  }
+
+  // Run a builder with a different line weight / glow for its vertices.
+  with({ weight = this.weight, glow = this.glow }, draw) {
+    const w = this.weight, g = this.glow;
+    this.weight = weight; this.glow = glow;
+    try { draw(); } finally { this.weight = w; this.glow = g; }
+  }
+
+  // Crooked fairy-tale tops: stretch, twist and lean everything above base.
+  bend(base, { stretch = 1, twist = 0, lean = 0, yaw = 0 } = {}) {
+    const P = this.positions;
+    for (let i = 0; i < P.length; i += 3) {
+      const t = P[i+1] - base;
+      if (t <= 0) continue;
+      const k = t * stretch;
+      const a = twist * k, c = Math.cos(a), s = Math.sin(a);
+      const x = P[i], z = P[i+2];
+      P[i] = x*c - z*s + Math.cos(yaw) * lean * k * k;
+      P[i+2] = x*s + z*c + Math.sin(yaw) * lean * k * k;
+      P[i+1] = base + k;
+    }
+  }
+
+  // Shift all colours towards a tint (fantasy grading), keeping glows bright.
+  grade(tint, amount = 0.3, dark = 1) {
+    const c = color(tint), C = this.colors;
+    for (let i = 0; i < C.length; i += 3) {
+      if (this.glows[i/3] > 0) continue;
+      const l = C[i]*0.3 + C[i+1]*0.59 + C[i+2]*0.11;
+      C[i] = (C[i] + (c.r*l*2 - C[i]) * amount) * dark;
+      C[i+1] = (C[i+1] + (c.g*l*2 - C[i+1]) * amount) * dark;
+      C[i+2] = (C[i+2] + (c.b*l*2 - C[i+2]) * amount) * dark;
+    }
   }
 
   quad(a, b, c, d) {
@@ -35,7 +95,7 @@ export class Batch {
 
   // Parameterised patch, with separate vertices at the borders for hard edges.
   grid(nx, ny, point, shade) {
-    const stride = nx + 1;
+    const stride = nx + 1, start = this.verts;
     for (let j = 0; j <= ny; j++) {
       for (let i = 0; i <= nx; i++) {
         const u = i / nx, w = j / ny;
@@ -44,9 +104,11 @@ export class Batch {
         if (i && j) this.quad(k - stride - 1, k - stride, k, k - 1);
       }
     }
+    this.spread(start);
   }
 
   box(center, w, h, d, c, yaw = 0) {
+    const start = this.verts;
     const x = polar(w / 2, yaw + Math.PI / 2), z = polar(d / 2, yaw), y = v(0, h / 2, 0);
     for (const [normal, a, b] of [[z, x, y], [x, y, z], [y, z, x]]) {
       for (const sign of [-1, 1]) {
@@ -54,6 +116,7 @@ export class Batch {
         this.grid(1, 1, (s, t) => base.clone().addScaledVector(a, sign * (2 * s - 1)).addScaledVector(b, 2 * t - 1), c);
       }
     }
+    this.spread(start);
   }
 
   oval(p, w, h, d, c, sides = 10, yaw = 0) {
@@ -93,6 +156,16 @@ export class Batch {
     geometry.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3));
     geometry.setIndex(this.indices);
     geometry.computeVertexNormals();
+    const normal = geometry.attributes.normal.array, ink = new Float32Array(this.inks);
+    for (let i = 0; i < this.verts; i++) {
+      let x = ink[i*4], y = ink[i*4+1], z = ink[i*4+2];
+      if (!x && !y && !z) { x = normal[i*3]; y = normal[i*3+1]; z = normal[i*3+2]; }
+      const l = Math.hypot(x, y, z);
+      if (!(l > 1e-8)) { x = y = z = 0; } else { x /= l; y /= l; z /= l; }
+      ink[i*4] = x; ink[i*4+1] = y; ink[i*4+2] = z;
+    }
+    geometry.setAttribute('inkNormal', new T.BufferAttribute(ink, 4));
+    geometry.setAttribute('glow', new T.Float32BufferAttribute(this.glows, 1));
     const mesh = new T.Mesh(geometry, material);
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;
